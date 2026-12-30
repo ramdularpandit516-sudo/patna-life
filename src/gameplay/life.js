@@ -477,7 +477,10 @@ export class LifeSystem {
         else this._toast(hi ? 'लॉक-अप सिर्फ़ आरोपियों के लिए है' : 'The lock-up is only for the accused', '');
       } };
     } else if (kind === 'hospital') {
-      if (key === 'reception') return { text: hi ? 'रिसेप्शन · इलाज ₹150 (health 100)' : 'Reception · Treatment ₹150 (health 100)', fn: () => { const r = g.applyAction({ type: 'hospital' }); if (r.ok) { g.audio?.chime(); this._toast(hi ? 'इलाज हो गया — सेहत पूरी (₹150)' : 'Treated — health restored (₹150)', 'good', 3600); g.save(); } } };
+      if (key === 'reception') {
+        if (p.flags && p.flags.legBroken) return { text: hi ? 'इलाज · पैर का प्लास्टर (एक्सीडेंट — मुफ़्त)' : 'Treatment · leg plaster (accident — free)', fn: () => { p.flags.legBroken = false; p.health = Math.max(p.health || 0, 85); g.audio?.chime(); this._toast(hi ? 'प्लास्टर लग गया — पैर ठीक हो गया! 🩺' : 'Plaster done — leg healed! 🩺', 'good', 4200); g.save(); } };
+        return { text: hi ? 'रिसेप्शन · इलाज ₹150 (health 100)' : 'Reception · Treatment ₹150 (health 100)', fn: () => { const r = g.applyAction({ type: 'hospital' }); if (r.ok) { g.audio?.chime(); this._toast(hi ? 'इलाज हो गया — सेहत पूरी (₹150)' : 'Treated — health restored (₹150)', 'good', 3600); g.save(); } } };
+      }
     } else if (kind === 'college') {
       if (key === 'comms') return this._trainAction('comms');
       if (key === 'tech') return this._trainAction('tech');
@@ -748,7 +751,7 @@ export class LifeSystem {
       this._toast(hi ? '🚆 ट्रेन के दरवाज़े के पास जाओ (प्लेटफ़ॉर्म पर E दबाओ)' : '🚆 Go to the coach door on the platform and press E', 'bad', 3600);
       return;
     }
-    this.trainRide = { tr, k: 1, dist: 0, ticketPaid: false, tteDone: false, prevMode: pl.mode || 'third', first: true, clickAcc: 0, t: 0 };
+    this.trainRide = { tr, k: 1, mode: 'seat', dist: 0, ticketPaid: false, tteDone: false, prevMode: pl.mode || 'third', first: true, clickAcc: 0, t: 0 };
     pl.frozen = true; pl.sitting = false;
     pl.mode = 'first';
     this._advanceTrainRide(0);
@@ -766,10 +769,17 @@ export class LifeSystem {
     tr.speedMul = (g.input?.keys?.ShiftLeft || g.input?.keys?.ShiftRight) ? 3 : 1;
     const pose = this._trainCoachPose(tr, ride.k);
     const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
-    // seated on the window seat (row at local z +1.55): eye above the seat backs, aisle + window in view
-    pl.x = pose.x - pose.px * 0.95 + fx * 1.55;
-    pl.z = pose.z - pose.pz * 0.95 + fz * 1.55;
-    pl.y = 0.45;
+    if (ride.mode === 'door') {
+      // standing at the open doorway of a passing rake (decorative trains)
+      pl.x = pose.x + pose.px * 2.05 + fx * 1.2;
+      pl.z = pose.z + pose.pz * 2.05 + fz * 1.2;
+      pl.y = 0.32;
+    } else {
+      // seated on the window seat (row at local z +1.55): eye above the seat backs, aisle + window in view
+      pl.x = pose.x - pose.px * 0.95 + fx * 1.55;
+      pl.z = pose.z - pose.pz * 0.95 + fz * 1.55;
+      pl.y = 0.45;
+    }
     pl.heading = pose.h;
     if (ride.first) { pl.camYaw = pose.h; pl.camPitch = 0.04; ride.first = false; }
     pl.vy = 0;
@@ -778,7 +788,128 @@ export class LifeSystem {
     ride.clickAcc += (tr.speed || 0) * dt;
     if (ride.clickAcc > 25) { ride.clickAcc -= 25; g.audio?.trainClick(Math.min(1, (tr.speed || 0) / 34)); }
     if (ride.t > 0.25) { ride.t = 0; g.audio?.setTrainSpeed((tr.speed || 0) / (34 * (tr.speedMul || 1))); }
-    if (!ride.tteDone && ride.dist > 260) { ride.tteDone = true; this._tteCheck(); }
+    if (!ride.tteDone && ride.mode !== 'door' && ride.dist > 260) { ride.tteDone = true; this._tteCheck(); }
+    // chai/nashta vendor walks through the coach every so often
+    if (ride.mode === 'seat') {
+      const hi = g.lang === 'hi';
+      if (ride.nextVendorAt == null) ride.nextVendorAt = 420 + Math.random() * 300;
+      if (!ride.vendor && ride.dist > ride.nextVendorAt) {
+        ride.vendor = true; ride.vendorUntil = ride.dist + 140;
+        const lines = ['Chai garam chai!', 'Samosa garam, samosa!', 'Thanda paani, bottle paani!', 'Litti garam hai, litti!'];
+        ride.vendorLine = lines[Math.floor(Math.random() * lines.length)];
+        g.speakText?.(ride.vendorLine);
+        this._toast('🧑 ' + ride.vendorLine + (hi ? ' — E dabao, khareedo!' : ' — press E to buy!'), '', 3600);
+      }
+      if (ride.vendor && ride.dist > ride.vendorUntil) { ride.vendor = false; ride.nextVendorAt = ride.dist + 500 + Math.random() * 500; }
+    }
+  }
+
+  boardDecorTrain(tr) {
+    const g = this.game, pl = this._pl, hi = g.lang === 'hi';
+    if (this.trainRide || this.ride || pl.inside) return;
+    this.trainRide = { tr, k: 1, mode: 'door', dist: 0, ticketPaid: true, tteDone: true, prevMode: pl.mode || 'third', first: true, clickAcc: 0, t: 0 };
+    pl.frozen = true; pl.sitting = false;
+    pl.mode = 'first';
+    this._advanceTrainRide(0);
+    g.audio?.init(); g.audio?.startTrainRumble();
+    g.audio?.bell();
+    this._toast(hi ? '🚆 Train me chadh gaye! Darwaze par khade ho — E dabao utarne ke liye' : '🚆 Aboard! Standing at the door — press E to alight', 'good', 4200);
+  }
+
+  buyTrainChai() {
+    const g = this.game, hi = g.lang === 'hi';
+    const r = g.applyAction({ type: 'buy', shopId: 'chai', itemId: 'chai' });
+    if (!r.ok) { g.audio?.error(); this._toast(hi ? 'पैसे नहीं हैं (₹15)' : 'Not enough money (₹15)', 'bad', 3000); return; }
+    g.applyAction({ type: 'use', itemId: 'chai' });
+    g.audio?.cash();
+    this._toast(hi ? '☕ गरम चाय पी ली — ऊर्जा मिली!' : '☕ Hot chai sipped — energy up!', 'good', 3000);
+    g.save();
+  }
+
+  // ---- train accident: hit by a moving rake -> broken leg -> Maa-Papa take you to hospital ----
+  _checkTrainHit(dt) {
+    const g = this.game, pl = this._pl, p = g.profile;
+    if (!p || pl.inside || this.trainRide || this.ride || g.vehicleSys.driving || pl.frozen || g.state !== 'playing' || g.cinematic) return;
+    const now = performance.now();
+    if (now < (this._hitCd || 0)) return;
+    const trains = [];
+    const gt = this._gayaTrain(); if (gt) trains.push(gt);
+    for (const t of (g.world.street.trains || [])) trains.push(t);
+    for (const tr of trains) {
+      const sp = tr.speed || 0;
+      if (sp < 3) continue;
+      const cars = tr === gt ? 5 : (tr.cars || 6);
+      for (let k = 0; k < cars; k++) {
+        const pose = this._trainCoachPose(tr, k);
+        const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+        const rx = pl.x - pose.x, rz = pl.z - pose.z;
+        const along = rx * fx + rz * fz, lat = rx * pose.px + rz * pose.pz;
+        if (Math.abs(along) < 8.6 && Math.abs(lat) < 2.1) { this._trainAccident(tr); return; }
+      }
+    }
+  }
+
+  _trainAccident(tr) {
+    const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === 'hi';
+    this._hitCd = performance.now() + 10000;
+    p.flags = p.flags || {};
+    p.flags.legBroken = true;
+    p.health = Math.max(5, (p.health || 100) - 35);
+    g.shake = 1.3;
+    g.audio?.crash(1);
+    g.audio?.trainHorn(true, 1);
+    this._spawnParentsStreet(pl.x, pl.z);
+    this._toast(hi ? '🚆💥 ट्रेन से टक्कर! पैर टूट गया — माँ-पापा आ गए हैं, E दबाकर अस्पताल चलो!' : '🚆💥 Hit by the train! Broken leg — Maa & Papa are here, press E to go to hospital!', 'bad', 6500);
+    g.speakText?.('Beta! Train se takkar lag gayi? Ghabrao mat, hospital le chalte hain!');
+    g.save();
+  }
+
+  _spawnParentsStreet(x, z) {
+    this._despawnParentsStreet();
+    const g = this.game;
+    const mk = (spec, labelText, offx, offz) => {
+      const av = buildHumanoid(spec);
+      av.group.position.set(x + offx, 0, z + offz);
+      av.group.rotation.y = Math.atan2(x - (x + offx), z - (z + offz));
+      const lab = makeLabelSprite(labelText, { scale: 0.85 });
+      lab.position.set(0, 2.25, 0);
+      av.group.add(lab);
+      g.scene.add(av.group);
+      return av;
+    };
+    const maa = mk({ gender: 'f', skin: '#b07a52', outfit: '#b83a5e', hair: '#8f8f8f', dupatta: '#f0c24a', scale: 0.97 }, g.lang === 'hi' ? 'माँ' : 'Maa', 1.7, 0.6);
+    const papa = mk({ gender: 'm', skin: '#9a6742', outfit: '#d8d2c2', pants: '#4a4038', hair: '#6f6a63', moustache: true, gamcha: '#2f8f83', scale: 1.0 }, g.lang === 'hi' ? 'पापा' : 'Papa', -1.7, -0.6);
+    this._streetParents = [maa, papa];
+  }
+
+  _despawnParentsStreet() {
+    if (!this._streetParents) return;
+    const g = this.game;
+    for (const av of this._streetParents) { try { g.scene.remove(av.group); } catch { /* already gone */ } }
+    this._streetParents = null;
+  }
+
+  _announceTick(dt) {
+    const g = this.game, pl = this._pl;
+    this._announceT = (this._announceT ?? 18) - dt;
+    if (this._announceT > 0) return;
+    this._announceT = 38 + Math.random() * 26;
+    if (!pl || pl.inside || this.trainRide || g.state !== 'playing') return;
+    const tr = this._gayaTrain();
+    if (!tr) return;
+    let best = null, bd = 85;
+    for (const st of tr.stops) {
+      const d = Math.hypot(pl.x - st.x, pl.z - st.z);
+      if (d < bd) { bd = d; best = st; }
+    }
+    if (!best) return;
+    const lines = [
+      `${best.name} station par yatriyon ka swagat hai.`,
+      `Dhyan dein — ${best.name} se Gaya ki ore jaane wali train jald hi aayegi.`,
+      `${best.name} station aa gaya hai. Kripa karke apna saaman sambhal kar utrein.`,
+    ];
+    g.audio?.bell();
+    g.speakText?.(lines[Math.floor(Math.random() * lines.length)]);
   }
 
   _tteCheck() {
@@ -814,8 +945,10 @@ export class LifeSystem {
     if (!ride) return;
     const pose = this._trainCoachPose(ride.tr, ride.k);
     const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+    const relSide = (pl.x - pose.x) * pose.px + (pl.z - pose.z) * pose.pz;
+    const side = ride.mode === 'door' ? (relSide >= 0 ? 1 : -1) : -1;
     pl.frozen = false;
-    pl.teleport(pose.x - pose.px * 3.6 + fx * 1.55, pose.z - pose.pz * 3.6 + fz * 1.55, Math.atan2(-pose.px, -pose.pz));
+    pl.teleport(pose.x + pose.px * side * 3.6 + fx * 1.55, pose.z + pose.pz * side * 3.6 + fz * 1.55, Math.atan2(pose.px * side, pose.pz * side));
     pl.camYaw = pl.heading;
     if (ride.prevMode) pl.mode = ride.prevMode;
     g.audio?.stopTrainRumble();
@@ -959,6 +1092,9 @@ export class LifeSystem {
     if (this.ride) this._advanceRide(Math.min(dt, 0.1));
     if (this.trainRide) this._advanceTrainRide(Math.min(dt, 0.1));
     this._updateCop(Math.min(dt, 0.1));
+    this._checkTrainHit(dt);
+    this._announceTick(dt);
+    if (this._streetParents) for (const av of this._streetParents) av.animate(dt, 0, {});
     this._drainTrainEvents();
     { // hold the rake at Patna Jn while the player is on the platform waiting to board
       const tr = this._gayaTrain();
@@ -1022,12 +1158,20 @@ export class LifeSystem {
         sub: hi ? 'ट्रैक किनारे / प्लेटफ़ॉर्म पर उतरोगे' : 'Step down by the tracks / platform',
         action: () => this.alightTrain(),
       });
-      if (!this.trainRide.ticketPaid) {
+      if (!this.trainRide.ticketPaid && this.trainRide.mode === 'seat') {
         out.push({
           kind: 'life', id: 'train_ticket', x: pl.x, z: pl.z, radius: 3.4, prio: 2.35,
           label: hi ? '🎫 टिकट लो ₹60 — TTE आने वाला है!' : '🎫 Buy ticket ₹60 — TTE is coming!',
           sub: hi ? 'बिना टिकट ₹200 जुर्माना लगेगा' : 'No ticket = ₹200 fine',
           action: () => this.buyTrainTicket(),
+        });
+      }
+      if (this.trainRide.mode === 'seat' && this.trainRide.vendor && this.trainRide.dist < (this.trainRide.vendorUntil || 0)) {
+        out.push({
+          kind: 'life', id: 'train_vendor', x: pl.x, z: pl.z, radius: 3.4, prio: 2.3,
+          label: hi ? '☕ गरम चाय लो ₹15 — vendor पास है!' : '☕ Hot chai ₹15 — vendor is here!',
+          sub: this.trainRide.vendorLine || '',
+          action: () => this.buyTrainChai(),
         });
       }
       return out;
@@ -1089,6 +1233,32 @@ export class LifeSystem {
         else g.ui.openPhone('map');
       },
     });
+    // any rake halted at Patna Jn can be boarded at its door (E)
+    for (const tr of (g.world.street.trains || [])) {
+      if (!tr.stopped || !(tr.stopS >= 0)) continue;
+      const pose = this._trainCoachPose(tr, 1);
+      const dL = Math.hypot(pl.x - (pose.x + pose.px * 2.2), pl.z - (pose.z + pose.pz * 2.2));
+      const dR = Math.hypot(pl.x - (pose.x - pose.px * 2.2), pl.z - (pose.z - pose.pz * 2.2));
+      const door = dL <= dR ? { x: pose.x + pose.px * 2.2, z: pose.z + pose.pz * 2.2 } : { x: pose.x - pose.px * 2.2, z: pose.z - pose.pz * 2.2 };
+      if (Math.min(dL, dR) < 9) {
+        out.push({
+          kind: 'life', id: 'train_board_decor', x: door.x, z: door.z, radius: 6.5, prio: 1.8,
+          label: hi ? '🚆 E — ट्रेन में चढ़ो (दरवाज़े पर)' : '🚆 E — Board the train (at the door)',
+          sub: hi ? 'पटना जंक्शन पर रुकी है' : 'Halted at Patna Junction',
+          action: () => this.boardDecorTrain(tr),
+        });
+        break;
+      }
+    }
+    // accident aftermath: Maa-Papa take you to hospital
+    if (this._streetParents && p.flags && p.flags.legBroken) {
+      out.push({
+        kind: 'life', id: 'accident_hospital', x: pl.x, z: pl.z, radius: 5.0, prio: 2.4,
+        label: hi ? '👨‍👩‍👦 माँ-पापा के साथ अस्पताल चलो · E' : '👨‍👩‍👦 Go to hospital with Maa-Papa · E',
+        sub: hi ? 'पैर का इलाज मुफ़्त होगा' : 'Leg treatment will be free',
+        action: () => { this._despawnParentsStreet(); this.enterPublic('hospital'); },
+      });
+    }
     return out;
   }
 }

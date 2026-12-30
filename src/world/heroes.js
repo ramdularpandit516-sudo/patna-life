@@ -339,11 +339,12 @@ export function buildHeroes(group, geo, stats, { R }) {
     // footbridge across the tracks at the east end (stairs both sides + span + name board)
     {
       const fbX = 30;
+      const fbGrey = kit.lam('#a8adb3');
       kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, 9);
       kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, -24);
-      kit.box(steel, 3.2, 0.5, 36, fbX, 7.35, -7.5);
+      kit.box(fbGrey, 3.2, 0.5, 36, fbX, 7.35, -7.5);
       kit.box(cream, 3.4, 0.18, 36.4, fbX, 7.68, -7.5);
-      for (const rz of [-25.2, 10.2]) kit.box(steel, 0.14, 1.0, 35, fbX, 8.25, rz);
+      for (const rz of [-25.2, 10.2]) kit.box(fbGrey, 0.14, 1.0, 35, fbX, 8.25, rz);
       for (let s = 0; s < 7; s++) kit.box(cream, 2.2, 0.32, 1.1, fbX, 0.8 + s * 0.95, 12.6 - s * 0.8);
       blockers.push({ x: -1275 + fbX, z: 1117 + 9, r: 1.9 }, { x: -1275 + fbX, z: 1117 - 24, r: 1.9 });
     }

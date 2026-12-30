@@ -141,7 +141,7 @@ export class AudioSys {
   }
 
   // ---- train sounds: two-tone horn, rail-joint clickety-clack, rolling rumble loop ----
-  trainHorn(long = true) {
+  trainHorn(long = true, vol = 1) {
     if (!this.ready) return;
     const blast = (when, dur) => {
       for (const [f, g0] of [[311, 0.16], [370, 0.13], [466, 0.05]]) {
@@ -149,8 +149,8 @@ export class AudioSys {
         const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
         const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = f * 3.2;
         const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.06);
-        g.gain.setValueAtTime(g0, t + dur - 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, g0 * vol), t + 0.06);
+        g.gain.setValueAtTime(g0 * vol, t + dur - 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         o.connect(flt); flt.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
       }
     };

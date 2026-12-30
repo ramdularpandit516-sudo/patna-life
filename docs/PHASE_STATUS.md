@@ -98,6 +98,23 @@ as verified. Anything else is listed as unverified or missing.
   checks `profile.profile.name`); any other name is refused with a toast, enforced both in the toggle and in the
   per-frame fly sync. Landing is safe (drops to open ground). Verified live: Purav rises/forwards/descends/lands;
   "Ramesh" is blocked via both the API and the `X` key.
+- **Train realism pass (30 Dec, fifth round):** corridor station structures are no longer built at Patna Junction
+  itself (they sliced through the hero station in aerial view); Jn footbridge recoloured light concrete; every
+  corridor station now has a second platform on the opposite side, a **ticket hut** with counter + TICKET sign at
+  the platform end, and printed name boards facing both track and platform. Overhead-electrification (OHE) portals
+  straddle the corridor track every 60 m (posts, portal beam, droppers). Decorative rakes now also halt at Patna
+  Junction (9 s dwell at their nearest Jn point) and **every train is boardable**: Patna–Gaya MEMU at any of its
+  19 stops (seated interior ride) and the Jn rakes at their door (standing ride). Inside the MEMU a chai/vendor
+  hawker walks through periodically ("Chai garam!" — buy with E, restores energy). **Train accidents are real:**
+  being hit by a moving rake (corridor or decorative) drops health and **breaks your leg** (hobble speed ×0.45,
+  persisted in `profile.flags.legBroken`); Maa and Papa rush to you on the spot, and their prompt takes you to
+  PMCH hospital where the plaster treatment is free and clears the fracture. Station announcements play (Hindi
+  TTS + chime) when you are near a station, train arrivals/departures announce themselves within earshot, and
+  passing trains blow their two-tone horn scaled by distance (`AudioSys.trainHorn(long, vol)`). Perf: camera far
+  now follows the fog distance (was a fixed 3000 m, which drew ~1000 calls at spawn — now ~390), tree/lamp
+  instance buckets widened to 480 m cells, corridor base ground restricted to z>6000, and the auto-rickshaw
+  settles at its drop point without creeping. Purav Mode fly is faster (27 m/s, Shift 92 m/s) and ranges over the
+  whole corridor (z to 32000); its contact-shadow disc hides while airborne.
 
 ### Physics, riding & collisions (`tools/physics_test.py`)
 - `F` enters the nearest parked vehicle from open ground; the player avatar is **re-parented into the vehicle**,

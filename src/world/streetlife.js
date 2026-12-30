@@ -1278,8 +1278,16 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
     stops[0].s = Math.min(stops[0].s + 70, pathLen - 70);
     stops[stops.length - 1].s = Math.max(stops[stops.length - 1].s - 70, 70);
     const signMatsG = new Map();
+    const ticketMatG = new THREE.MeshLambertMaterial({
+      map: makeSignTexture([
+        { text: 'TICKET टिकट', hi: true, size: 1.15, color: '#ffffff' },
+        { text: 'टिकट काउंटर · TICKETS HERE', hi: true, size: 0.8, color: '#ffd166' },
+      ], { bg: '#6e1f1f', accent: '#f0b03c', gradient: ['#7d2424', '#571616'] }),
+      emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2,
+    });
     for (let si = 0; si < stops.length; si++) {
       const st = stops[si];
+      if (si === 0) continue; // Patna Jn already has the full hero station — corridor structures would slice through it
       const fx = Math.sin(st.angle), fz = Math.cos(st.angle);
       const px = fz, pz = -fx; // platform side (+perp)
       const platC = [st.x + px * 5.4, st.z + pz * 5.4];
@@ -1326,6 +1334,32 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
       for (const d of [-4.6, 4.6]) {
         plain.box(platC[0] + fx * d + px * 2.55, 1.55, platC[1] + fz * d + pz * 2.55, 0.16, 3.1, 0.16, st.angle, '#3d3a36', { noBottom: true });
       }
+      // opposite-side platform (smaller): slab + shelter so the station is dressed on both sides of the track
+      {
+        const p2 = [st.x - px * 5.4, st.z - pz * 5.4];
+        plain.box(p2[0], 0.1, p2[1], 4.2, 0.24, 130, st.angle, '#9d978a', { top: 1.04 });
+        for (let d = -44; d <= 44; d += 16) {
+          plain.box(p2[0] + fx * d - px * 1.6, 1.5, p2[1] + fz * d - pz * 1.6, 0.24, 2.8, 0.24, st.angle, '#5d646b', { noBottom: true });
+        }
+        plain.box(p2[0], 3.0, p2[1], 5.0, 0.16, 100, st.angle, '#274f7c', { top: 1.06 });
+        const board2 = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), boardMat);
+        board2.position.set(st.x - px * 7.9, 3.3, st.z - pz * 7.9);
+        board2.rotation.y = st.angle + Math.PI / 2;
+        group.add(board2);
+      }
+      // ticket hut at the platform end: counter facing the track + TICKET sign overhead
+      {
+        const hx = platC[0] + fx * -58 + px * 2.2, hz2 = platC[1] + fz * -58 + pz * 2.2;
+        plain.box(hx, 1.45, hz2, 4.6, 2.9, 3.6, st.angle, '#cbb590', { top: 1.03, noBottom: true });
+        plain.box(hx, 3.05, hz2, 5.2, 0.3, 4.2, st.angle, '#8a4a34', { top: 1.06 });
+        plain.box(hx - px * 1.85, 1.75, hz2 - pz * 1.85, 0.22, 1.5, 2.7, st.angle, '#2b211a'); // counter opening (dark)
+        plain.box(hx - px * 2.2, 1.02, hz2 - pz * 2.2, 0.7, 0.12, 3.1, st.angle, '#8a7a5c', { top: 1.05 }); // counter slab
+        const tsign = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.95), ticketMatG);
+        tsign.position.set(hx - px * 1.98, 2.72, hz2 - pz * 1.98);
+        tsign.rotation.y = st.angle - Math.PI / 2;
+        group.add(tsign);
+        geo.addBlocker(hx, hz2, 2.1);
+      }
       village(bx2 - px * 26, bz2 - pz * 26, si === 0 ? 0 : 7);
       if (['PPN', 'JHD', 'MDE', 'GAYA'].includes(st.code)) {
         pushLandmarkGaya(st);
@@ -1338,6 +1372,18 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
         name: { en: st.name + ' Railway Station', hi: st.hi + ' रेलवे स्टेशन' },
         desc: { en: `Station on the Patna–Gaya line (${st.km} km from Patna Jn, compressed in-game).`, hi: `पटना–गया लाइन का स्टेशन (पटना जंक्शन से ${st.km} किमी, गेम में संकुचित)।` },
       });
+    }
+    // overhead electrification (OHE) portals straddling the track every 60 m along the corridor
+    for (let d = 280; d < pathLen - 100; d += 60) {
+      const pt = pointAtDistance(gayaWay.p, d);
+      const px3 = Math.cos(pt.angle), pz3 = -Math.sin(pt.angle);
+      for (const sd of [-1, 1]) {
+        plain.box(pt.x + px3 * 4.6 * sd, 3.7, pt.z + pz3 * 4.6 * sd, 0.3, 7.4, 0.3, pt.angle, '#767c82', { noBottom: true });
+        geo.addBlocker(pt.x + px3 * 4.6 * sd, pt.z + pz3 * 4.6 * sd, 0.35);
+      }
+      plain.box(pt.x, 7.5, pt.z, 10.6, 0.34, 0.34, pt.angle, '#848b91', { top: 1.04 });
+      plain.box(pt.x, 7.18, pt.z, 9.6, 0.1, 0.18, pt.angle, '#5d646b');
+      for (const sd of [-1, 1]) plain.box(pt.x + px3 * 0.75 * sd, 6.85, pt.z + pz3 * 0.75 * sd, 0.08, 0.8, 0.08, pt.angle, '#3a3f45', { noBottom: true });
     }
     // Mahabodhi-side temple cluster at Gaya (stepped shikhara silhouette)
     {
@@ -1692,6 +1738,17 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
       coachMesh.frustumCulled = false; locoMesh.frustumCulled = false;
       group.add(coachMesh, locoMesh);
       standAlone.forEach((tr, i) => { tr.locoIdx = i; tr.coachBase = i * COACHES; trains.push(tr); });
+      // every rake also halts at Patna Junction (so any train can be boarded there)
+      for (const tr of trains) {
+        let bestD = Infinity, bestS = -1;
+        for (let s = 0; s < tr.len; s += 20) {
+          const pt = pointAtDistance(tr.way.p, s);
+          const d = Math.hypot(pt.x + 1266, pt.z - 1092);
+          if (d < bestD) { bestD = d; bestS = s; }
+        }
+        tr.stopS = bestD < 140 ? bestS : -1;
+        tr.dwell = 0; tr.stopped = false;
+      }
     }
     stats.trains = trains.length;
   }
@@ -1699,8 +1756,19 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
   function updateTrains(dt) {
     if (!trains.length) return;
     for (const tr of trains) {
-      tr.s += tr.dir * tr.speed * dt;
-      if (tr.s > tr.len + 25) tr.s -= tr.len + 50; else if (tr.s < -25) tr.s += tr.len + 50;
+      if (tr.dwell > 0) {
+        tr.dwell -= dt;
+        tr.stopped = true;
+      } else {
+        tr.stopped = false;
+        const prevS = tr.s;
+        tr.s += tr.dir * tr.speed * dt;
+        if (tr.s > tr.len + 25) tr.s -= tr.len + 50; else if (tr.s < -25) tr.s += tr.len + 50;
+        if (tr.stopS >= 0) {
+          const crossed = tr.dir > 0 ? (prevS < tr.stopS && tr.s >= tr.stopS) : (prevS > tr.stopS && tr.s <= tr.stopS);
+          if (crossed) { tr.s = tr.stopS; tr.dwell = 9; tr.stopped = true; }
+        }
+      }
       for (let k = 0; k < tr.cars; k++) {
         let d = tr.s - tr.dir * k * tr.gap;
         d = ((d % tr.len) + tr.len) % tr.len;

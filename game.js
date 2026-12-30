@@ -32301,11 +32301,12 @@ void main() {
       for (const lz of [-11, -18.5, -26]) for (const lx of [-16, -8, 0, 8, 16]) kit.box(warm, 1.5, 0.1, 0.4, lx, 4.18, lz);
       {
         const fbX = 30;
+        const fbGrey = kit.lam("#a8adb3");
         kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, 9);
         kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, -24);
-        kit.box(steel, 3.2, 0.5, 36, fbX, 7.35, -7.5);
+        kit.box(fbGrey, 3.2, 0.5, 36, fbX, 7.35, -7.5);
         kit.box(cream, 3.4, 0.18, 36.4, fbX, 7.68, -7.5);
-        for (const rz of [-25.2, 10.2]) kit.box(steel, 0.14, 1, 35, fbX, 8.25, rz);
+        for (const rz of [-25.2, 10.2]) kit.box(fbGrey, 0.14, 1, 35, fbX, 8.25, rz);
         for (let s = 0; s < 7; s++) kit.box(cream, 2.2, 0.32, 1.1, fbX, 0.8 + s * 0.95, 12.6 - s * 0.8);
         blockers.push({ x: -1275 + fbX, z: 1117 + 9, r: 1.9 }, { x: -1275 + fbX, z: 1117 - 24, r: 1.9 });
       }
@@ -37069,8 +37070,17 @@ void main() {
       stops[0].s = Math.min(stops[0].s + 70, pathLen - 70);
       stops[stops.length - 1].s = Math.max(stops[stops.length - 1].s - 70, 70);
       const signMatsG = /* @__PURE__ */ new Map();
+      const ticketMatG = new MeshLambertMaterial({
+        map: makeSignTexture([
+          { text: "TICKET \u091F\u093F\u0915\u091F", hi: true, size: 1.15, color: "#ffffff" },
+          { text: "\u091F\u093F\u0915\u091F \u0915\u093E\u0909\u0902\u091F\u0930 \xB7 TICKETS HERE", hi: true, size: 0.8, color: "#ffd166" }
+        ], { bg: "#6e1f1f", accent: "#f0b03c", gradient: ["#7d2424", "#571616"] }),
+        emissive: new Color("#ffffff"),
+        emissiveIntensity: 0.2
+      });
       for (let si = 0; si < stops.length; si++) {
         const st = stops[si];
+        if (si === 0) continue;
         const fx = Math.sin(st.angle), fz = Math.cos(st.angle);
         const px = fz, pz = -fx;
         const platC = [st.x + px * 5.4, st.z + pz * 5.4];
@@ -37112,10 +37122,45 @@ void main() {
         for (const d of [-4.6, 4.6]) {
           plain.box(platC[0] + fx * d + px * 2.55, 1.55, platC[1] + fz * d + pz * 2.55, 0.16, 3.1, 0.16, st.angle, "#3d3a36", { noBottom: true });
         }
+        {
+          const p2 = [st.x - px * 5.4, st.z - pz * 5.4];
+          plain.box(p2[0], 0.1, p2[1], 4.2, 0.24, 130, st.angle, "#9d978a", { top: 1.04 });
+          for (let d = -44; d <= 44; d += 16) {
+            plain.box(p2[0] + fx * d - px * 1.6, 1.5, p2[1] + fz * d - pz * 1.6, 0.24, 2.8, 0.24, st.angle, "#5d646b", { noBottom: true });
+          }
+          plain.box(p2[0], 3, p2[1], 5, 0.16, 100, st.angle, "#274f7c", { top: 1.06 });
+          const board2 = new Mesh(new PlaneGeometry(10, 1.6), boardMat);
+          board2.position.set(st.x - px * 7.9, 3.3, st.z - pz * 7.9);
+          board2.rotation.y = st.angle + Math.PI / 2;
+          group.add(board2);
+        }
+        {
+          const hx = platC[0] + fx * -58 + px * 2.2, hz2 = platC[1] + fz * -58 + pz * 2.2;
+          plain.box(hx, 1.45, hz2, 4.6, 2.9, 3.6, st.angle, "#cbb590", { top: 1.03, noBottom: true });
+          plain.box(hx, 3.05, hz2, 5.2, 0.3, 4.2, st.angle, "#8a4a34", { top: 1.06 });
+          plain.box(hx - px * 1.85, 1.75, hz2 - pz * 1.85, 0.22, 1.5, 2.7, st.angle, "#2b211a");
+          plain.box(hx - px * 2.2, 1.02, hz2 - pz * 2.2, 0.7, 0.12, 3.1, st.angle, "#8a7a5c", { top: 1.05 });
+          const tsign = new Mesh(new PlaneGeometry(3.8, 0.95), ticketMatG);
+          tsign.position.set(hx - px * 1.98, 2.72, hz2 - pz * 1.98);
+          tsign.rotation.y = st.angle - Math.PI / 2;
+          group.add(tsign);
+          geo.addBlocker(hx, hz2, 2.1);
+        }
         village(bx2 - px * 26, bz2 - pz * 26, si === 0 ? 0 : 7);
         if (["PPN", "JHD", "MDE", "GAYA"].includes(st.code)) {
           pushLandmarkGaya(st);
         }
+      }
+      for (let d = 280; d < pathLen - 100; d += 60) {
+        const pt = pointAtDistance(gayaWay.p, d);
+        const px3 = Math.cos(pt.angle), pz3 = -Math.sin(pt.angle);
+        for (const sd of [-1, 1]) {
+          plain.box(pt.x + px3 * 4.6 * sd, 3.7, pt.z + pz3 * 4.6 * sd, 0.3, 7.4, 0.3, pt.angle, "#767c82", { noBottom: true });
+          geo.addBlocker(pt.x + px3 * 4.6 * sd, pt.z + pz3 * 4.6 * sd, 0.35);
+        }
+        plain.box(pt.x, 7.5, pt.z, 10.6, 0.34, 0.34, pt.angle, "#848b91", { top: 1.04 });
+        plain.box(pt.x, 7.18, pt.z, 9.6, 0.1, 0.18, pt.angle, "#5d646b");
+        for (const sd of [-1, 1]) plain.box(pt.x + px3 * 0.75 * sd, 6.85, pt.z + pz3 * 0.75 * sd, 0.08, 0.8, 0.08, pt.angle, "#3a3f45", { noBottom: true });
       }
       {
         const gst = stops[stops.length - 1];
@@ -37567,6 +37612,20 @@ void main() {
           tr.coachBase = i * COACHES;
           trains.push(tr);
         });
+        for (const tr of trains) {
+          let bestD = Infinity, bestS = -1;
+          for (let s = 0; s < tr.len; s += 20) {
+            const pt = pointAtDistance(tr.way.p, s);
+            const d = Math.hypot(pt.x + 1266, pt.z - 1092);
+            if (d < bestD) {
+              bestD = d;
+              bestS = s;
+            }
+          }
+          tr.stopS = bestD < 140 ? bestS : -1;
+          tr.dwell = 0;
+          tr.stopped = false;
+        }
       }
       stats.trains = trains.length;
     }
@@ -37574,9 +37633,24 @@ void main() {
     function updateTrains(dt) {
       if (!trains.length) return;
       for (const tr of trains) {
-        tr.s += tr.dir * tr.speed * dt;
-        if (tr.s > tr.len + 25) tr.s -= tr.len + 50;
-        else if (tr.s < -25) tr.s += tr.len + 50;
+        if (tr.dwell > 0) {
+          tr.dwell -= dt;
+          tr.stopped = true;
+        } else {
+          tr.stopped = false;
+          const prevS = tr.s;
+          tr.s += tr.dir * tr.speed * dt;
+          if (tr.s > tr.len + 25) tr.s -= tr.len + 50;
+          else if (tr.s < -25) tr.s += tr.len + 50;
+          if (tr.stopS >= 0) {
+            const crossed = tr.dir > 0 ? prevS < tr.stopS && tr.s >= tr.stopS : prevS > tr.stopS && tr.s <= tr.stopS;
+            if (crossed) {
+              tr.s = tr.stopS;
+              tr.dwell = 9;
+              tr.stopped = true;
+            }
+          }
+        }
         for (let k = 0; k < tr.cars; k++) {
           let d = tr.s - tr.dir * k * tr.gap;
           d = (d % tr.len + tr.len) % tr.len;
@@ -39593,7 +39667,8 @@ void main() {
       const moving = ml > 0.01;
       const energy = g.profile.energy;
       const canSprint = input.shift && energy > 4 && moving;
-      const targetSpeed = moving ? canSprint ? SPRINT : WALK : 0;
+      const brokenSlow = g.profile.flags && g.profile.flags.legBroken ? 0.45 : 1;
+      const targetSpeed = moving ? (canSprint ? SPRINT : WALK) * brokenSlow : 0;
       this.speed = damp2(this.speed, targetSpeed, targetSpeed > this.speed ? 9 : 12, dt);
       if (moving) {
         const targetHeading = Math.atan2(mx, mz);
@@ -42987,14 +43062,23 @@ void main() {
           else this._toast(hi ? "\u0932\u0949\u0915-\u0905\u092A \u0938\u093F\u0930\u094D\u092B\u093C \u0906\u0930\u094B\u092A\u093F\u092F\u094B\u0902 \u0915\u0947 \u0932\u093F\u090F \u0939\u0948" : "The lock-up is only for the accused", "");
         } };
       } else if (kind === "hospital") {
-        if (key === "reception") return { text: hi ? "\u0930\u093F\u0938\u0947\u092A\u094D\u0936\u0928 \xB7 \u0907\u0932\u093E\u091C \u20B9150 (health 100)" : "Reception \xB7 Treatment \u20B9150 (health 100)", fn: () => {
-          const r = g.applyAction({ type: "hospital" });
-          if (r.ok) {
+        if (key === "reception") {
+          if (p.flags && p.flags.legBroken) return { text: hi ? "\u0907\u0932\u093E\u091C \xB7 \u092A\u0948\u0930 \u0915\u093E \u092A\u094D\u0932\u093E\u0938\u094D\u091F\u0930 (\u090F\u0915\u094D\u0938\u0940\u0921\u0947\u0902\u091F \u2014 \u092E\u0941\u092B\u093C\u094D\u0924)" : "Treatment \xB7 leg plaster (accident \u2014 free)", fn: () => {
+            p.flags.legBroken = false;
+            p.health = Math.max(p.health || 0, 85);
             g.audio?.chime();
-            this._toast(hi ? "\u0907\u0932\u093E\u091C \u0939\u094B \u0917\u092F\u093E \u2014 \u0938\u0947\u0939\u0924 \u092A\u0942\u0930\u0940 (\u20B9150)" : "Treated \u2014 health restored (\u20B9150)", "good", 3600);
+            this._toast(hi ? "\u092A\u094D\u0932\u093E\u0938\u094D\u091F\u0930 \u0932\u0917 \u0917\u092F\u093E \u2014 \u092A\u0948\u0930 \u0920\u0940\u0915 \u0939\u094B \u0917\u092F\u093E! \u{1FA7A}" : "Plaster done \u2014 leg healed! \u{1FA7A}", "good", 4200);
             g.save();
-          }
-        } };
+          } };
+          return { text: hi ? "\u0930\u093F\u0938\u0947\u092A\u094D\u0936\u0928 \xB7 \u0907\u0932\u093E\u091C \u20B9150 (health 100)" : "Reception \xB7 Treatment \u20B9150 (health 100)", fn: () => {
+            const r = g.applyAction({ type: "hospital" });
+            if (r.ok) {
+              g.audio?.chime();
+              this._toast(hi ? "\u0907\u0932\u093E\u091C \u0939\u094B \u0917\u092F\u093E \u2014 \u0938\u0947\u0939\u0924 \u092A\u0942\u0930\u0940 (\u20B9150)" : "Treated \u2014 health restored (\u20B9150)", "good", 3600);
+              g.save();
+            }
+          } };
+        }
       } else if (kind === "college") {
         if (key === "comms") return this._trainAction("comms");
         if (key === "tech") return this._trainAction("tech");
@@ -43317,7 +43401,7 @@ void main() {
         this._toast(hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u0915\u0947 \u0926\u0930\u0935\u093E\u091C\u093C\u0947 \u0915\u0947 \u092A\u093E\u0938 \u091C\u093E\u0913 (\u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u092A\u0930 E \u0926\u092C\u093E\u0913)" : "\u{1F686} Go to the coach door on the platform and press E", "bad", 3600);
         return;
       }
-      this.trainRide = { tr, k: 1, dist: 0, ticketPaid: false, tteDone: false, prevMode: pl.mode || "third", first: true, clickAcc: 0, t: 0 };
+      this.trainRide = { tr, k: 1, mode: "seat", dist: 0, ticketPaid: false, tteDone: false, prevMode: pl.mode || "third", first: true, clickAcc: 0, t: 0 };
       pl.frozen = true;
       pl.sitting = false;
       pl.mode = "first";
@@ -43336,9 +43420,15 @@ void main() {
       tr.speedMul = g.input?.keys?.ShiftLeft || g.input?.keys?.ShiftRight ? 3 : 1;
       const pose = this._trainCoachPose(tr, ride.k);
       const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
-      pl.x = pose.x - pose.px * 0.95 + fx * 1.55;
-      pl.z = pose.z - pose.pz * 0.95 + fz * 1.55;
-      pl.y = 0.45;
+      if (ride.mode === "door") {
+        pl.x = pose.x + pose.px * 2.05 + fx * 1.2;
+        pl.z = pose.z + pose.pz * 2.05 + fz * 1.2;
+        pl.y = 0.32;
+      } else {
+        pl.x = pose.x - pose.px * 0.95 + fx * 1.55;
+        pl.z = pose.z - pose.pz * 0.95 + fz * 1.55;
+        pl.y = 0.45;
+      }
       pl.heading = pose.h;
       if (ride.first) {
         pl.camYaw = pose.h;
@@ -43357,10 +43447,145 @@ void main() {
         ride.t = 0;
         g.audio?.setTrainSpeed((tr.speed || 0) / (34 * (tr.speedMul || 1)));
       }
-      if (!ride.tteDone && ride.dist > 260) {
+      if (!ride.tteDone && ride.mode !== "door" && ride.dist > 260) {
         ride.tteDone = true;
         this._tteCheck();
       }
+      if (ride.mode === "seat") {
+        const hi = g.lang === "hi";
+        if (ride.nextVendorAt == null) ride.nextVendorAt = 420 + Math.random() * 300;
+        if (!ride.vendor && ride.dist > ride.nextVendorAt) {
+          ride.vendor = true;
+          ride.vendorUntil = ride.dist + 140;
+          const lines = ["Chai garam chai!", "Samosa garam, samosa!", "Thanda paani, bottle paani!", "Litti garam hai, litti!"];
+          ride.vendorLine = lines[Math.floor(Math.random() * lines.length)];
+          g.speakText?.(ride.vendorLine);
+          this._toast("\u{1F9D1} " + ride.vendorLine + (hi ? " \u2014 E dabao, khareedo!" : " \u2014 press E to buy!"), "", 3600);
+        }
+        if (ride.vendor && ride.dist > ride.vendorUntil) {
+          ride.vendor = false;
+          ride.nextVendorAt = ride.dist + 500 + Math.random() * 500;
+        }
+      }
+    }
+    boardDecorTrain(tr) {
+      const g = this.game, pl = this._pl, hi = g.lang === "hi";
+      if (this.trainRide || this.ride || pl.inside) return;
+      this.trainRide = { tr, k: 1, mode: "door", dist: 0, ticketPaid: true, tteDone: true, prevMode: pl.mode || "third", first: true, clickAcc: 0, t: 0 };
+      pl.frozen = true;
+      pl.sitting = false;
+      pl.mode = "first";
+      this._advanceTrainRide(0);
+      g.audio?.init();
+      g.audio?.startTrainRumble();
+      g.audio?.bell();
+      this._toast(hi ? "\u{1F686} Train me chadh gaye! Darwaze par khade ho \u2014 E dabao utarne ke liye" : "\u{1F686} Aboard! Standing at the door \u2014 press E to alight", "good", 4200);
+    }
+    buyTrainChai() {
+      const g = this.game, hi = g.lang === "hi";
+      const r = g.applyAction({ type: "buy", shopId: "chai", itemId: "chai" });
+      if (!r.ok) {
+        g.audio?.error();
+        this._toast(hi ? "\u092A\u0948\u0938\u0947 \u0928\u0939\u0940\u0902 \u0939\u0948\u0902 (\u20B915)" : "Not enough money (\u20B915)", "bad", 3e3);
+        return;
+      }
+      g.applyAction({ type: "use", itemId: "chai" });
+      g.audio?.cash();
+      this._toast(hi ? "\u2615 \u0917\u0930\u092E \u091A\u093E\u092F \u092A\u0940 \u0932\u0940 \u2014 \u090A\u0930\u094D\u091C\u093E \u092E\u093F\u0932\u0940!" : "\u2615 Hot chai sipped \u2014 energy up!", "good", 3e3);
+      g.save();
+    }
+    // ---- train accident: hit by a moving rake -> broken leg -> Maa-Papa take you to hospital ----
+    _checkTrainHit(dt) {
+      const g = this.game, pl = this._pl, p = g.profile;
+      if (!p || pl.inside || this.trainRide || this.ride || g.vehicleSys.driving || pl.frozen || g.state !== "playing" || g.cinematic) return;
+      const now = performance.now();
+      if (now < (this._hitCd || 0)) return;
+      const trains = [];
+      const gt = this._gayaTrain();
+      if (gt) trains.push(gt);
+      for (const t2 of g.world.street.trains || []) trains.push(t2);
+      for (const tr of trains) {
+        const sp = tr.speed || 0;
+        if (sp < 3) continue;
+        const cars = tr === gt ? 5 : tr.cars || 6;
+        for (let k = 0; k < cars; k++) {
+          const pose = this._trainCoachPose(tr, k);
+          const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+          const rx = pl.x - pose.x, rz = pl.z - pose.z;
+          const along = rx * fx + rz * fz, lat = rx * pose.px + rz * pose.pz;
+          if (Math.abs(along) < 8.6 && Math.abs(lat) < 2.1) {
+            this._trainAccident(tr);
+            return;
+          }
+        }
+      }
+    }
+    _trainAccident(tr) {
+      const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === "hi";
+      this._hitCd = performance.now() + 1e4;
+      p.flags = p.flags || {};
+      p.flags.legBroken = true;
+      p.health = Math.max(5, (p.health || 100) - 35);
+      g.shake = 1.3;
+      g.audio?.crash(1);
+      g.audio?.trainHorn(true, 1);
+      this._spawnParentsStreet(pl.x, pl.z);
+      this._toast(hi ? "\u{1F686}\u{1F4A5} \u091F\u094D\u0930\u0947\u0928 \u0938\u0947 \u091F\u0915\u094D\u0915\u0930! \u092A\u0948\u0930 \u091F\u0942\u091F \u0917\u092F\u093E \u2014 \u092E\u093E\u0901-\u092A\u093E\u092A\u093E \u0906 \u0917\u090F \u0939\u0948\u0902, E \u0926\u092C\u093E\u0915\u0930 \u0905\u0938\u094D\u092A\u0924\u093E\u0932 \u091A\u0932\u094B!" : "\u{1F686}\u{1F4A5} Hit by the train! Broken leg \u2014 Maa & Papa are here, press E to go to hospital!", "bad", 6500);
+      g.speakText?.("Beta! Train se takkar lag gayi? Ghabrao mat, hospital le chalte hain!");
+      g.save();
+    }
+    _spawnParentsStreet(x, z) {
+      this._despawnParentsStreet();
+      const g = this.game;
+      const mk2 = (spec, labelText, offx, offz) => {
+        const av = buildHumanoid(spec);
+        av.group.position.set(x + offx, 0, z + offz);
+        av.group.rotation.y = Math.atan2(x - (x + offx), z - (z + offz));
+        const lab = makeLabelSprite(labelText, { scale: 0.85 });
+        lab.position.set(0, 2.25, 0);
+        av.group.add(lab);
+        g.scene.add(av.group);
+        return av;
+      };
+      const maa = mk2({ gender: "f", skin: "#b07a52", outfit: "#b83a5e", hair: "#8f8f8f", dupatta: "#f0c24a", scale: 0.97 }, g.lang === "hi" ? "\u092E\u093E\u0901" : "Maa", 1.7, 0.6);
+      const papa = mk2({ gender: "m", skin: "#9a6742", outfit: "#d8d2c2", pants: "#4a4038", hair: "#6f6a63", moustache: true, gamcha: "#2f8f83", scale: 1 }, g.lang === "hi" ? "\u092A\u093E\u092A\u093E" : "Papa", -1.7, -0.6);
+      this._streetParents = [maa, papa];
+    }
+    _despawnParentsStreet() {
+      if (!this._streetParents) return;
+      const g = this.game;
+      for (const av of this._streetParents) {
+        try {
+          g.scene.remove(av.group);
+        } catch {
+        }
+      }
+      this._streetParents = null;
+    }
+    _announceTick(dt) {
+      const g = this.game, pl = this._pl;
+      this._announceT = (this._announceT ?? 18) - dt;
+      if (this._announceT > 0) return;
+      this._announceT = 38 + Math.random() * 26;
+      if (!pl || pl.inside || this.trainRide || g.state !== "playing") return;
+      const tr = this._gayaTrain();
+      if (!tr) return;
+      let best = null, bd = 85;
+      for (const st of tr.stops) {
+        const d = Math.hypot(pl.x - st.x, pl.z - st.z);
+        if (d < bd) {
+          bd = d;
+          best = st;
+        }
+      }
+      if (!best) return;
+      const lines = [
+        `${best.name} station par yatriyon ka swagat hai.`,
+        `Dhyan dein \u2014 ${best.name} se Gaya ki ore jaane wali train jald hi aayegi.`,
+        `${best.name} station aa gaya hai. Kripa karke apna saaman sambhal kar utrein.`
+      ];
+      g.audio?.bell();
+      g.speakText?.(lines[Math.floor(Math.random() * lines.length)]);
     }
     _tteCheck() {
       const g = this.game, p = g.profile, hi = g.lang === "hi", ride = this.trainRide;
@@ -43397,8 +43622,10 @@ void main() {
       if (!ride) return;
       const pose = this._trainCoachPose(ride.tr, ride.k);
       const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+      const relSide = (pl.x - pose.x) * pose.px + (pl.z - pose.z) * pose.pz;
+      const side = ride.mode === "door" ? relSide >= 0 ? 1 : -1 : -1;
       pl.frozen = false;
-      pl.teleport(pose.x - pose.px * 3.6 + fx * 1.55, pose.z - pose.pz * 3.6 + fz * 1.55, Math.atan2(-pose.px, -pose.pz));
+      pl.teleport(pose.x + pose.px * side * 3.6 + fx * 1.55, pose.z + pose.pz * side * 3.6 + fz * 1.55, Math.atan2(pose.px * side, pose.pz * side));
       pl.camYaw = pl.heading;
       if (ride.prevMode) pl.mode = ride.prevMode;
       g.audio?.stopTrainRumble();
@@ -43569,6 +43796,9 @@ void main() {
       if (this.ride) this._advanceRide(Math.min(dt, 0.1));
       if (this.trainRide) this._advanceTrainRide(Math.min(dt, 0.1));
       this._updateCop(Math.min(dt, 0.1));
+      this._checkTrainHit(dt);
+      this._announceTick(dt);
+      if (this._streetParents) for (const av of this._streetParents) av.animate(dt, 0, {});
       this._drainTrainEvents();
       {
         const tr = this._gayaTrain();
@@ -43633,7 +43863,7 @@ void main() {
           sub: hi ? "\u091F\u094D\u0930\u0948\u0915 \u0915\u093F\u0928\u093E\u0930\u0947 / \u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u092A\u0930 \u0909\u0924\u0930\u094B\u0917\u0947" : "Step down by the tracks / platform",
           action: () => this.alightTrain()
         });
-        if (!this.trainRide.ticketPaid) {
+        if (!this.trainRide.ticketPaid && this.trainRide.mode === "seat") {
           out.push({
             kind: "life",
             id: "train_ticket",
@@ -43644,6 +43874,19 @@ void main() {
             label: hi ? "\u{1F3AB} \u091F\u093F\u0915\u091F \u0932\u094B \u20B960 \u2014 TTE \u0906\u0928\u0947 \u0935\u093E\u0932\u093E \u0939\u0948!" : "\u{1F3AB} Buy ticket \u20B960 \u2014 TTE is coming!",
             sub: hi ? "\u092C\u093F\u0928\u093E \u091F\u093F\u0915\u091F \u20B9200 \u091C\u0941\u0930\u094D\u092E\u093E\u0928\u093E \u0932\u0917\u0947\u0917\u093E" : "No ticket = \u20B9200 fine",
             action: () => this.buyTrainTicket()
+          });
+        }
+        if (this.trainRide.mode === "seat" && this.trainRide.vendor && this.trainRide.dist < (this.trainRide.vendorUntil || 0)) {
+          out.push({
+            kind: "life",
+            id: "train_vendor",
+            x: pl.x,
+            z: pl.z,
+            radius: 3.4,
+            prio: 2.3,
+            label: hi ? "\u2615 \u0917\u0930\u092E \u091A\u093E\u092F \u0932\u094B \u20B915 \u2014 vendor \u092A\u093E\u0938 \u0939\u0948!" : "\u2615 Hot chai \u20B915 \u2014 vendor is here!",
+            sub: this.trainRide.vendorLine || "",
+            action: () => this.buyTrainChai()
           });
         }
         return out;
@@ -43735,6 +43978,43 @@ void main() {
           else g.ui.openPhone("map");
         }
       });
+      for (const tr2 of g.world.street.trains || []) {
+        if (!tr2.stopped || !(tr2.stopS >= 0)) continue;
+        const pose = this._trainCoachPose(tr2, 1);
+        const dL = Math.hypot(pl.x - (pose.x + pose.px * 2.2), pl.z - (pose.z + pose.pz * 2.2));
+        const dR = Math.hypot(pl.x - (pose.x - pose.px * 2.2), pl.z - (pose.z - pose.pz * 2.2));
+        const door = dL <= dR ? { x: pose.x + pose.px * 2.2, z: pose.z + pose.pz * 2.2 } : { x: pose.x - pose.px * 2.2, z: pose.z - pose.pz * 2.2 };
+        if (Math.min(dL, dR) < 9) {
+          out.push({
+            kind: "life",
+            id: "train_board_decor",
+            x: door.x,
+            z: door.z,
+            radius: 6.5,
+            prio: 1.8,
+            label: hi ? "\u{1F686} E \u2014 \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u091A\u0922\u093C\u094B (\u0926\u0930\u0935\u093E\u091C\u093C\u0947 \u092A\u0930)" : "\u{1F686} E \u2014 Board the train (at the door)",
+            sub: hi ? "\u092A\u091F\u0928\u093E \u091C\u0902\u0915\u094D\u0936\u0928 \u092A\u0930 \u0930\u0941\u0915\u0940 \u0939\u0948" : "Halted at Patna Junction",
+            action: () => this.boardDecorTrain(tr2)
+          });
+          break;
+        }
+      }
+      if (this._streetParents && p.flags && p.flags.legBroken) {
+        out.push({
+          kind: "life",
+          id: "accident_hospital",
+          x: pl.x,
+          z: pl.z,
+          radius: 5,
+          prio: 2.4,
+          label: hi ? "\u{1F468}\u200D\u{1F469}\u200D\u{1F466} \u092E\u093E\u0901-\u092A\u093E\u092A\u093E \u0915\u0947 \u0938\u093E\u0925 \u0905\u0938\u094D\u092A\u0924\u093E\u0932 \u091A\u0932\u094B \xB7 E" : "\u{1F468}\u200D\u{1F469}\u200D\u{1F466} Go to hospital with Maa-Papa \xB7 E",
+          sub: hi ? "\u092A\u0948\u0930 \u0915\u093E \u0907\u0932\u093E\u091C \u092E\u0941\u092B\u093C\u094D\u0924 \u0939\u094B\u0917\u093E" : "Leg treatment will be free",
+          action: () => {
+            this._despawnParentsStreet();
+            this.enterPublic("hospital");
+          }
+        });
+      }
       return out;
     }
   };
@@ -44311,7 +44591,7 @@ void main() {
       }
     }
     // ---- train sounds: two-tone horn, rail-joint clickety-clack, rolling rumble loop ----
-    trainHorn(long = true) {
+    trainHorn(long = true, vol = 1) {
       if (!this.ready) return;
       const blast = (when, dur) => {
         for (const [f, g0] of [[311, 0.16], [370, 0.13], [466, 0.05]]) {
@@ -44324,8 +44604,8 @@ void main() {
           flt.frequency.value = f * 3.2;
           const g = ctx.createGain();
           g.gain.setValueAtTime(1e-4, t2);
-          g.gain.exponentialRampToValueAtTime(g0, t2 + 0.06);
-          g.gain.setValueAtTime(g0, t2 + dur - 0.08);
+          g.gain.exponentialRampToValueAtTime(Math.max(2e-4, g0 * vol), t2 + 0.06);
+          g.gain.setValueAtTime(g0 * vol, t2 + dur - 0.08);
           g.gain.exponentialRampToValueAtTime(1e-4, t2 + dur);
           o.connect(flt);
           flt.connect(g);

@@ -161,7 +161,8 @@ export class Player {
     const moving = ml > 0.01;
     const energy = g.profile.energy;
     const canSprint = input.shift && energy > 4 && moving;
-    const targetSpeed = moving ? (canSprint ? SPRINT : WALK) : 0;
+    const brokenSlow = g.profile.flags && g.profile.flags.legBroken ? 0.45 : 1; // fractured leg: hobble until hospital treats it
+    const targetSpeed = moving ? (canSprint ? SPRINT : WALK) * brokenSlow : 0;
     this.speed = damp(this.speed, targetSpeed, targetSpeed > this.speed ? 9 : 12, dt);
     if (moving) {
       const targetHeading = Math.atan2(mx, mz);
