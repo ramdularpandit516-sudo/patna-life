@@ -37,6 +37,7 @@ export class Player {
     this.roomOrigin = new THREE.Vector3(0, 320, 0);
     this.inVehicle = false;
     this.frozen = false;
+    this.flyMode = false; // Purav Mode (creative fly) — set from main loop, Purav-name gated there
     this.stepAcc = 0;
     this.avatar = null;
     this.group = new THREE.Group();
@@ -108,6 +109,36 @@ export class Player {
   update(dt, input, env) {
     const g = this.game;
     if (this.inVehicle || this.frozen) { this.moving = 0; this.avatar?.animate(dt, 0, { sitting: this.sitting }); return; }
+    // ---- Purav Mode: creative fly (no gravity, no collision, Space up / Ctrl-C down, Shift boost) ----
+    if (this.flyMode && !this.inside && !this.inVehicle) {
+      let ix = input.r || 0, iz = input.f || 0;
+      const il2 = Math.hypot(ix, iz);
+      if (il2 > 1) { ix /= il2; iz /= il2; }
+      const fx0 = Math.sin(this.camYaw), fz0 = Math.cos(this.camYaw);
+      const rx0 = -fz0, rz0 = fx0;
+      const mx0 = fx0 * iz + rx0 * ix, mz0 = fz0 * iz + rz0 * ix;
+      const ml0 = Math.hypot(mx0, mz0);
+      const moving0 = ml0 > 0.01;
+      const spd = input.shift ? 44 : 17;
+      this.speed = damp(this.speed, moving0 ? spd : 0, 5, dt);
+      if (moving0) {
+        this.heading = dampAngle(this.heading, Math.atan2(mx0, mz0), 10, dt);
+        this.x = clamp(this.x + (mx0 / (ml0 || 1)) * this.speed * dt, -8000, 10000);
+        this.z = clamp(this.z + (mz0 / (ml0 || 1)) * this.speed * dt, -6200, 6200);
+        g.profile.stats.distance = (g.profile.stats.distance || 0) + this.speed * dt;
+      }
+      const vyT = (input.jump ? 13 : 0) - (input.down ? 13 : 0);
+      this._flyVy = damp(this._flyVy || 0, vyT, 8, dt);
+      this.y = clamp(this.y + this._flyVy * dt, 0, 300);
+      this.vy = 0; this.onGround = this.y <= 0;
+      this.moving = damp(this.moving, moving0 ? 0.8 : 0, 10, dt);
+      g.profile.energy = clamp(g.profile.energy + 2 * dt, 0, 100);
+      this.avatar?.animate(dt, this.moving, { speed: 0.35, sitting: false });
+      if (this.avatar && this.mode === 'first' && !g.cinematic) this.avatar.group.visible = false;
+      else if (this.avatar) this.avatar.group.visible = true;
+      this.syncGroup();
+      return;
+    }
     if (this.sitting) {
       this.moving = 0; this.speed = 0;
       if (input.jump || input.f || input.r) { this.sitting = false; g.toast(g.t('stoodUp'), ''); }

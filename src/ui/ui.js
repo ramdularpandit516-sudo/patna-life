@@ -96,6 +96,12 @@ export class UI {
       case 'set-fps':
         if (isLive) return;
         s.showFps = !!el.checked; g.saveSettingsSafe(); break;
+      case 'set-purav': {
+        if (isLive) return;
+        g.togglePuravFly(!!el.checked);
+        el.checked = !!s.puravFly; // reflect the name gate result
+        break;
+      }
     }
   }
 

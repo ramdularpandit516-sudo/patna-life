@@ -76,6 +76,12 @@ as verified. Anything else is listed as unverified or missing.
 - **Discoverability:** `I` opens the Bag (inventory) directly, `M` opens the map; map has always-visible quick pins
   (Junction, Gandhi Maidan, PMCH, Patna Sahib, Golghar) plus click-to-pin anywhere; NPC prompts now show
   "Talk (E) · Punch (R)" so combat is discoverable; every humanoid gained a contact-shadow disc.
+- **🕊 Purav Mode (creative fly):** name-gated creative mode — press `X` (or Phone → Settings → Purav Mode) to fly
+  freely over Patna (Space up, Ctrl/C down, Shift boost 44 m/s, no gravity/collision, max altitude 300 m, all
+  landmarks marked seen). Access is restricted to the character named **"Purav"** (`isPuravName()` in `main.js`
+  checks `profile.profile.name`); any other name is refused with a toast, enforced both in the toggle and in the
+  per-frame fly sync. Landing is safe (drops to open ground). Verified live: Purav rises/forwards/descends/lands;
+  "Ramesh" is blocked via both the API and the `X` key.
 
 ### Physics, riding & collisions (`tools/physics_test.py`)
 - `F` enters the nearest parked vehicle from open ground; the player avatar is **re-parented into the vehicle**,

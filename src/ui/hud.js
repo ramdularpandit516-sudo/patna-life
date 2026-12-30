@@ -48,6 +48,7 @@ export class Hud {
           <div class="minimap-coords" id="hud-coords"></div>
         </div>
         <div class="quest" id="hud-quest"><small></small><span></span></div>
+        <div id="hud-purav" style="display:none;margin-top:6px;padding:5px 10px;border-radius:8px;background:linear-gradient(90deg,#7a3cff,#ff8a3d);color:#fff;font-size:11px;font-weight:800;letter-spacing:.4px;text-align:center">🕊 PURAV MODE · Space ↑ · Ctrl ↓ · Shift tez · X band</div>
         <div class="net-badge" id="hud-net"></div>
       </div>
       <div class="hud-bl">
@@ -72,6 +73,7 @@ export class Hud {
       quest: q('#hud-quest'), net: q('#hud-net'), fps: q('#hud-fps'), keys: q('#hud-keys'), shift: q('#hud-shift'), veh: q('#hud-veh'),
       vehSpeed: q('#veh-speed'), vehFuel: q('#veh-fuel'), vehDmg: q('#veh-dmg'), vehFuelL: q('#veh-fuel-l'), vehDmgL: q('#veh-dmg-l'),
       prompt: q('#hud-prompt'), promptText: q('#hud-prompt-text'), promptSub: q('#hud-prompt-sub'), cross: q('#hud-cross'), wanted: q('#hud-wanted'),
+      purav: q('#hud-purav'),
     };
     this.mmCtx = this.$.minimap.getContext('2d');
     this._mmW = 376;
@@ -150,6 +152,7 @@ export class Hud {
     const mins = p.clock.minutes, hour = mins / 60, day = p.clock.day;
 
     // clock & weather
+    if (this.$.purav) this.$.purav.style.display = (game.settings?.puravFly && game.player?.flyMode) ? 'block' : 'none';
     this._set('clock', $.clock, formatClock(mins));
     const month = game.weather.monthName(day);
     const dayLabel = game.lang === 'hi' ? `दिन ${day} · ${month}` : `Day ${day} · ${month}`;

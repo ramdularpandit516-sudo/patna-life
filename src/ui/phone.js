@@ -284,6 +284,7 @@ export function settingsBody(g, inModal = false) {
       <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-shadows" ${s.shadows ? 'checked' : ''}> ${g.lang === 'hi' ? 'सूरज की परछाईं (धीमे लैपटॉप पर बंद रखो)' : 'Sun shadows (leave off on slower laptops)'}</label></div>
     <div class="field"><label>${t('showFps')}</label>
       <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-fps" ${s.showFps ? 'checked' : ''}> ${g.lang === 'hi' ? 'FPS और ड्रॉ कॉल दिखाओ' : 'Show FPS & draw calls'}</label></div>
+      <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-purav" ${s.puravFly ? 'checked' : ''}> 🕊 <b>PURAV MODE</b> — ${g.lang === 'hi' ? 'क्रिएटिव फ्लाई: Space ऊपर · Ctrl नीचे · Shift तेज़ · X भी दबा सकते हो (सिर्फ़ "Purav" नाम के लिए)' : 'Creative fly: Space up · Ctrl down · Shift boost · X also works (only for the name "Purav")'}</label></div>
     <div class="field"><label>${t('language')}</label>
       <div class="seg"><button class="${g.lang === 'en' ? 'on' : ''}" data-act="lang-en">English</button><button class="${g.lang === 'hi' ? 'on' : ''}" data-act="lang-hi">हिंदी</button></div></div>
     <div class="hr"></div>

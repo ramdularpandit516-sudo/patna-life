@@ -1184,6 +1184,54 @@ class Game {
     this._buildInteractions();
   }
 
+  // ---- Purav Mode: creative fly, access only for the character named "Purav" ----
+  isPuravName() {
+    return ((this.profile?.profile?.name || '').trim().toLowerCase() === 'purav');
+  }
+
+  togglePuravFly(force) {
+    const hi = this.lang === 'hi';
+    const on = force != null ? !!force : !this.settings.puravFly;
+    if (on && !this.isPuravName()) {
+      this.audio?.error();
+      this.toast(hi ? '🕊 Purav Mode sirf "Purav" naam wale character ke liye hai — naya character "Purav" banao!' : '🕊 Purav Mode is only for the character named "Purav" — create a new character named Purav!', 'bad', 4600);
+      return false;
+    }
+    if (on && (this.vehicleSys.driving || this.player.inside || this.player.frozen || this.life?.trainRide)) {
+      this.audio?.error();
+      this.toast(hi ? '🕊 Pehle gaadi/train se utro, phir Purav Mode chalao' : '🕊 Step out of the vehicle/train first, then fly', 'bad', 3600);
+      return false;
+    }
+    this.settings.puravFly = on;
+    this.player.flyMode = on && !this.vehicleSys.driving && !this.player.inside;
+    this.saveSettingsSafe();
+    this.audio?.bell();
+    if (on) {
+      // creative gift: poora shehar discover mana jaye
+      if (this.profile) {
+        const seen = new Set(this.profile.seenLandmarks || []);
+        for (const lm of LANDMARKS) seen.add(lm.id);
+        this.profile.seenLandmarks = [...seen];
+      }
+      this.toast(hi ? '🕊 PURAV MODE ON — Space upar, Ctrl neeche, Shift tez! Poora Patna udd ke dekho!' : '🕊 PURAV MODE ON — Space up, Ctrl down, Shift boost! Fly over all of Patna!', 'gold', 5200);
+    } else {
+      this._landPlayer();
+      this.toast(hi ? '🕊 Purav Mode band — zameen par utar gaye' : '🕊 Purav Mode off — back on the ground', '', 3200);
+    }
+    return true;
+  }
+
+  _landPlayer() {
+    const pl = this.player;
+    pl.flyMode = false;
+    pl.y = 0; pl.vy = 0; pl.onGround = true;
+    if (!pl.inside && this.geo && this.geo.blocked(pl.x, pl.z, 0.5, true)) {
+      const spot = this.geo.randomOpenNear(pl.x, pl.z, 9, Math.random, 40, true);
+      if (spot) { pl.x = spot[0]; pl.z = spot[1]; }
+    }
+    pl.syncGroup();
+  }
+
   _toggleVehicle() {
     if (this.state !== 'playing' || this.cinematic || this.ui.overlayOpen()) return;
     const vs = this.vehicleSys, pl = this.player;
@@ -1314,6 +1362,7 @@ class Game {
         case 'KeyF': this._toggleVehicle(); break;
         case 'KeyH': if (this.vehicleSys.driving) this.vehicleSys.horn(this.vehicleSys.driving); break;
         case 'KeyR': if (this.life) this.life.attack(); break;
+        case 'KeyX': this.togglePuravFly(); break;
         case 'KeyL':
           if (this.vehicleSys.driving) {
             const on = this.vehicleSys.toggleHeadlights();
@@ -1433,6 +1482,14 @@ class Game {
     }
     const shift = !!(k.ShiftLeft || k.ShiftRight);
     const jump = !!k.Space;
+    const down = !!(k.ControlLeft || k.ControlRight || k.KeyC);
+
+    // ---- Purav Mode sync (creative fly; access only for the character named "Purav") ----
+    {
+      const wantFly = !!(this.settings.puravFly && this.isPuravName() && !v && !pl.inside && !this.cinematic);
+      if (wantFly && !pl.flyMode) pl.flyMode = true;
+      else if (!wantFly && pl.flyMode) { pl.flyMode = false; this._landPlayer(); }
+    }
 
     // ---- on foot / driving / camera
     if (v) {
@@ -1452,7 +1509,7 @@ class Game {
       pl.inVehicle = false;
       this.vehicleHud = null;
       if (!this.cinematic) {
-        pl.update(dt, { f, r, shift, jump }, env);
+        pl.update(dt, { f, r, shift, jump, down }, env);
         pl.updateCamera(dt, env);
       } else if (pl.avatar) {
         pl.avatar.animate(dt, 0, { sitting: false });

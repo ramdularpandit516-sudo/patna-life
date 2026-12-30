@@ -559,7 +559,7 @@ export function clearSavedProfile() {
 
 export function loadSettings() {
   const raw = storageGet(SETTINGS_KEY);
-  const defaults = { graphics: 'auto', renderScale: 1, shadows: false, volume: 0.65, showFps: false, lang: 'en', tutorialSeen: false };
+  const defaults = { graphics: 'auto', renderScale: 1, shadows: false, volume: 0.65, showFps: false, lang: 'en', tutorialSeen: false, puravFly: false };
   if (!raw) return defaults;
   try { return { ...defaults, ...JSON.parse(raw) }; } catch { return defaults; }
 }

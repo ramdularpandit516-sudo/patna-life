@@ -182,6 +182,8 @@ export function controlsHtml(g) {
     ['V', hi ? 'कैमरा बदलो (पहला / तीसरा)' : 'Toggle first / third person camera'],
     ['Tab', hi ? 'फ़ोन (काम, कहानी, केस, घर, बैंक, बैग, नक्शा, साथी, सेटिंग)' : 'Phone (Work, Story, Case, Ghar, Bank, Bag, Map, Co-op, Settings)'],
     ['M', hi ? 'नक्शा' : 'World map'],
+    ['I', hi ? 'बैग / सामान' : 'Bag / inventory'],
+    ['X', hi ? '🕊 PURAV MODE — उड़ो! (Space ऊपर · Ctrl नीचे · Shift तेज़) — सिर्फ़ "Purav" नाम के लिए' : '🕊 PURAV MODE — fly! (Space up · Ctrl down · Shift boost) — only for the name "Purav"'],
     ['Esc', hi ? 'पॉज़ / बंद करो' : 'Pause / close'],
   ];
   return `<div class="card">

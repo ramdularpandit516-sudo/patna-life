@@ -34944,7 +34944,7 @@ void main() {
   }
   function loadSettings() {
     const raw = storageGet(SETTINGS_KEY);
-    const defaults = { graphics: "auto", renderScale: 1, shadows: false, volume: 0.65, showFps: false, lang: "en", tutorialSeen: false };
+    const defaults = { graphics: "auto", renderScale: 1, shadows: false, volume: 0.65, showFps: false, lang: "en", tutorialSeen: false, puravFly: false };
     if (!raw) return defaults;
     try {
       return { ...defaults, ...JSON.parse(raw) };
@@ -39086,6 +39086,7 @@ void main() {
       this.roomOrigin = new Vector3(0, 320, 0);
       this.inVehicle = false;
       this.frozen = false;
+      this.flyMode = false;
       this.stepAcc = 0;
       this.avatar = null;
       this.group = new Group();
@@ -39164,6 +39165,39 @@ void main() {
       if (this.inVehicle || this.frozen) {
         this.moving = 0;
         this.avatar?.animate(dt, 0, { sitting: this.sitting });
+        return;
+      }
+      if (this.flyMode && !this.inside && !this.inVehicle) {
+        let ix2 = input.r || 0, iz2 = input.f || 0;
+        const il2 = Math.hypot(ix2, iz2);
+        if (il2 > 1) {
+          ix2 /= il2;
+          iz2 /= il2;
+        }
+        const fx0 = Math.sin(this.camYaw), fz0 = Math.cos(this.camYaw);
+        const rx0 = -fz0, rz0 = fx0;
+        const mx0 = fx0 * iz2 + rx0 * ix2, mz0 = fz0 * iz2 + rz0 * ix2;
+        const ml0 = Math.hypot(mx0, mz0);
+        const moving0 = ml0 > 0.01;
+        const spd = input.shift ? 44 : 17;
+        this.speed = damp2(this.speed, moving0 ? spd : 0, 5, dt);
+        if (moving0) {
+          this.heading = dampAngle(this.heading, Math.atan2(mx0, mz0), 10, dt);
+          this.x = clamp2(this.x + mx0 / (ml0 || 1) * this.speed * dt, -8e3, 1e4);
+          this.z = clamp2(this.z + mz0 / (ml0 || 1) * this.speed * dt, -6200, 6200);
+          g.profile.stats.distance = (g.profile.stats.distance || 0) + this.speed * dt;
+        }
+        const vyT = (input.jump ? 13 : 0) - (input.down ? 13 : 0);
+        this._flyVy = damp2(this._flyVy || 0, vyT, 8, dt);
+        this.y = clamp2(this.y + this._flyVy * dt, 0, 300);
+        this.vy = 0;
+        this.onGround = this.y <= 0;
+        this.moving = damp2(this.moving, moving0 ? 0.8 : 0, 10, dt);
+        g.profile.energy = clamp2(g.profile.energy + 2 * dt, 0, 100);
+        this.avatar?.animate(dt, this.moving, { speed: 0.35, sitting: false });
+        if (this.avatar && this.mode === "first" && !g.cinematic) this.avatar.group.visible = false;
+        else if (this.avatar) this.avatar.group.visible = true;
+        this.syncGroup();
         return;
       }
       if (this.sitting) {
@@ -44883,6 +44917,7 @@ void main() {
           <div class="minimap-coords" id="hud-coords"></div>
         </div>
         <div class="quest" id="hud-quest"><small></small><span></span></div>
+        <div id="hud-purav" style="display:none;margin-top:6px;padding:5px 10px;border-radius:8px;background:linear-gradient(90deg,#7a3cff,#ff8a3d);color:#fff;font-size:11px;font-weight:800;letter-spacing:.4px;text-align:center">\u{1F54A} PURAV MODE \xB7 Space \u2191 \xB7 Ctrl \u2193 \xB7 Shift tez \xB7 X band</div>
         <div class="net-badge" id="hud-net"></div>
       </div>
       <div class="hud-bl">
@@ -44932,7 +44967,8 @@ void main() {
         promptText: q("#hud-prompt-text"),
         promptSub: q("#hud-prompt-sub"),
         cross: q("#hud-cross"),
-        wanted: q("#hud-wanted")
+        wanted: q("#hud-wanted"),
+        purav: q("#hud-purav")
       };
       this.mmCtx = this.$.minimap.getContext("2d");
       this._mmW = 376;
@@ -45025,6 +45061,7 @@ void main() {
       if (!p) return;
       const $ = this.$, c = this._cache;
       const mins = p.clock.minutes, hour = mins / 60, day = p.clock.day;
+      if (this.$.purav) this.$.purav.style.display = game.settings?.puravFly && game.player?.flyMode ? "block" : "none";
       this._set("clock", $.clock, formatClock(mins));
       const month = game.weather.monthName(day);
       const dayLabel = game.lang === "hi" ? `\u0926\u093F\u0928 ${day} \xB7 ${month}` : `Day ${day} \xB7 ${month}`;
@@ -45501,6 +45538,7 @@ void main() {
       <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-shadows" ${s.shadows ? "checked" : ""}> ${g.lang === "hi" ? "\u0938\u0942\u0930\u091C \u0915\u0940 \u092A\u0930\u091B\u093E\u0908\u0902 (\u0927\u0940\u092E\u0947 \u0932\u0948\u092A\u091F\u0949\u092A \u092A\u0930 \u092C\u0902\u0926 \u0930\u0916\u094B)" : "Sun shadows (leave off on slower laptops)"}</label></div>
     <div class="field"><label>${t("showFps")}</label>
       <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-fps" ${s.showFps ? "checked" : ""}> ${g.lang === "hi" ? "FPS \u0914\u0930 \u0921\u094D\u0930\u0949 \u0915\u0949\u0932 \u0926\u093F\u0916\u093E\u0913" : "Show FPS & draw calls"}</label></div>
+      <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-purav" ${s.puravFly ? "checked" : ""}> \u{1F54A} <b>PURAV MODE</b> \u2014 ${g.lang === "hi" ? '\u0915\u094D\u0930\u093F\u090F\u091F\u093F\u0935 \u092B\u094D\u0932\u093E\u0908: Space \u090A\u092A\u0930 \xB7 Ctrl \u0928\u0940\u091A\u0947 \xB7 Shift \u0924\u0947\u091C\u093C \xB7 X \u092D\u0940 \u0926\u092C\u093E \u0938\u0915\u0924\u0947 \u0939\u094B (\u0938\u093F\u0930\u094D\u092B\u093C "Purav" \u0928\u093E\u092E \u0915\u0947 \u0932\u093F\u090F)' : 'Creative fly: Space up \xB7 Ctrl down \xB7 Shift boost \xB7 X also works (only for the name "Purav")'}</label></div>
     <div class="field"><label>${t("language")}</label>
       <div class="seg"><button class="${g.lang === "en" ? "on" : ""}" data-act="lang-en">English</button><button class="${g.lang === "hi" ? "on" : ""}" data-act="lang-hi">\u0939\u093F\u0902\u0926\u0940</button></div></div>
     <div class="hr"></div>
@@ -45751,6 +45789,8 @@ void main() {
       ["V", hi ? "\u0915\u0948\u092E\u0930\u093E \u092C\u0926\u0932\u094B (\u092A\u0939\u0932\u093E / \u0924\u0940\u0938\u0930\u093E)" : "Toggle first / third person camera"],
       ["Tab", hi ? "\u092B\u093C\u094B\u0928 (\u0915\u093E\u092E, \u0915\u0939\u093E\u0928\u0940, \u0915\u0947\u0938, \u0918\u0930, \u092C\u0948\u0902\u0915, \u092C\u0948\u0917, \u0928\u0915\u094D\u0936\u093E, \u0938\u093E\u0925\u0940, \u0938\u0947\u091F\u093F\u0902\u0917)" : "Phone (Work, Story, Case, Ghar, Bank, Bag, Map, Co-op, Settings)"],
       ["M", hi ? "\u0928\u0915\u094D\u0936\u093E" : "World map"],
+      ["I", hi ? "\u092C\u0948\u0917 / \u0938\u093E\u092E\u093E\u0928" : "Bag / inventory"],
+      ["X", hi ? '\u{1F54A} PURAV MODE \u2014 \u0909\u0921\u093C\u094B! (Space \u090A\u092A\u0930 \xB7 Ctrl \u0928\u0940\u091A\u0947 \xB7 Shift \u0924\u0947\u091C\u093C) \u2014 \u0938\u093F\u0930\u094D\u092B\u093C "Purav" \u0928\u093E\u092E \u0915\u0947 \u0932\u093F\u090F' : '\u{1F54A} PURAV MODE \u2014 fly! (Space up \xB7 Ctrl down \xB7 Shift boost) \u2014 only for the name "Purav"'],
       ["Esc", hi ? "\u092A\u0949\u091C\u093C / \u092C\u0902\u0926 \u0915\u0930\u094B" : "Pause / close"]
     ];
     return `<div class="card">
@@ -45979,6 +46019,12 @@ void main() {
           s.showFps = !!el.checked;
           g.saveSettingsSafe();
           break;
+        case "set-purav": {
+          if (isLive) return;
+          g.togglePuravFly(!!el.checked);
+          el.checked = !!s.puravFly;
+          break;
+        }
       }
     }
     // ------------------------------------------------------------------ public API
@@ -47985,6 +48031,55 @@ void main() {
       }
       this._buildInteractions();
     }
+    // ---- Purav Mode: creative fly, access only for the character named "Purav" ----
+    isPuravName() {
+      return (this.profile?.profile?.name || "").trim().toLowerCase() === "purav";
+    }
+    togglePuravFly(force) {
+      const hi = this.lang === "hi";
+      const on = force != null ? !!force : !this.settings.puravFly;
+      if (on && !this.isPuravName()) {
+        this.audio?.error();
+        this.toast(hi ? '\u{1F54A} Purav Mode sirf "Purav" naam wale character ke liye hai \u2014 naya character "Purav" banao!' : '\u{1F54A} Purav Mode is only for the character named "Purav" \u2014 create a new character named Purav!', "bad", 4600);
+        return false;
+      }
+      if (on && (this.vehicleSys.driving || this.player.inside || this.player.frozen || this.life?.trainRide)) {
+        this.audio?.error();
+        this.toast(hi ? "\u{1F54A} Pehle gaadi/train se utro, phir Purav Mode chalao" : "\u{1F54A} Step out of the vehicle/train first, then fly", "bad", 3600);
+        return false;
+      }
+      this.settings.puravFly = on;
+      this.player.flyMode = on && !this.vehicleSys.driving && !this.player.inside;
+      this.saveSettingsSafe();
+      this.audio?.bell();
+      if (on) {
+        if (this.profile) {
+          const seen = new Set(this.profile.seenLandmarks || []);
+          for (const lm of LANDMARKS) seen.add(lm.id);
+          this.profile.seenLandmarks = [...seen];
+        }
+        this.toast(hi ? "\u{1F54A} PURAV MODE ON \u2014 Space upar, Ctrl neeche, Shift tez! Poora Patna udd ke dekho!" : "\u{1F54A} PURAV MODE ON \u2014 Space up, Ctrl down, Shift boost! Fly over all of Patna!", "gold", 5200);
+      } else {
+        this._landPlayer();
+        this.toast(hi ? "\u{1F54A} Purav Mode band \u2014 zameen par utar gaye" : "\u{1F54A} Purav Mode off \u2014 back on the ground", "", 3200);
+      }
+      return true;
+    }
+    _landPlayer() {
+      const pl = this.player;
+      pl.flyMode = false;
+      pl.y = 0;
+      pl.vy = 0;
+      pl.onGround = true;
+      if (!pl.inside && this.geo && this.geo.blocked(pl.x, pl.z, 0.5, true)) {
+        const spot = this.geo.randomOpenNear(pl.x, pl.z, 9, Math.random, 40, true);
+        if (spot) {
+          pl.x = spot[0];
+          pl.z = spot[1];
+        }
+      }
+      pl.syncGroup();
+    }
     _toggleVehicle() {
       if (this.state !== "playing" || this.cinematic || this.ui.overlayOpen()) return;
       const vs = this.vehicleSys, pl = this.player;
@@ -48140,6 +48235,9 @@ void main() {
           case "KeyR":
             if (this.life) this.life.attack();
             break;
+          case "KeyX":
+            this.togglePuravFly();
+            break;
           case "KeyL":
             if (this.vehicleSys.driving) {
               const on = this.vehicleSys.toggleHeadlights();
@@ -48262,6 +48360,15 @@ void main() {
       }
       const shift = !!(k.ShiftLeft || k.ShiftRight);
       const jump = !!k.Space;
+      const down = !!(k.ControlLeft || k.ControlRight || k.KeyC);
+      {
+        const wantFly = !!(this.settings.puravFly && this.isPuravName() && !v && !pl.inside && !this.cinematic);
+        if (wantFly && !pl.flyMode) pl.flyMode = true;
+        else if (!wantFly && pl.flyMode) {
+          pl.flyMode = false;
+          this._landPlayer();
+        }
+      }
       if (v) {
         pl.sitting = false;
         const st = vs.updateDriving(dt, { f, steer: r, brake: jump }, env);
@@ -48281,7 +48388,7 @@ void main() {
         pl.inVehicle = false;
         this.vehicleHud = null;
         if (!this.cinematic) {
-          pl.update(dt, { f, r, shift, jump }, env);
+          pl.update(dt, { f, r, shift, jump, down }, env);
           pl.updateCamera(dt, env);
         } else if (pl.avatar) {
           pl.avatar.animate(dt, 0, { sitting: false });
