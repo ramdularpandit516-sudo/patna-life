@@ -44931,6 +44931,9 @@ void main() {
           <div><div class="vbar"><i id="veh-fuel" style="width:100%"></i></div><small id="veh-fuel-l">Fuel</small></div>
           <div><div class="vbar"><i id="veh-dmg" style="width:0%;background:#e4584f"></i></div><small id="veh-dmg-l">Damage</small></div>
         </div>
+        <div id="hud-purav-btn-wrap" style="text-align:center;margin-bottom:36px">
+          <button id="hud-purav-btn" type="button" style="pointer-events:auto;cursor:pointer;border:0;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;background:linear-gradient(90deg,#7a3cff,#ff8a3d);box-shadow:0 4px 14px rgba(0,0,0,.35)">\u{1F54A} PURAV MODE</button>
+        </div>
         <div class="prompt" id="hud-prompt"><kbd>E</kbd><span id="hud-prompt-text"></span><small id="hud-prompt-sub"></small></div>
       </div>
       <div class="crosshair" id="hud-cross"></div>`;
@@ -44968,10 +44971,17 @@ void main() {
         promptSub: q("#hud-prompt-sub"),
         cross: q("#hud-cross"),
         wanted: q("#hud-wanted"),
-        purav: q("#hud-purav")
+        purav: q("#hud-purav"),
+        puravBtn: q("#hud-purav-btn")
       };
       this.mmCtx = this.$.minimap.getContext("2d");
       this._mmW = 376;
+      if (this.$.puravBtn) {
+        this.$.puravBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (this.game && this.game.togglePuravFly) this.game.togglePuravFly();
+        });
+      }
       this.refreshStatic();
     }
     /** Re-apply language-dependent static labels. */
@@ -44982,7 +44992,7 @@ void main() {
       this.$.healthL.textContent = t("health");
       this.$.vehFuelL.textContent = g.lang === "hi" ? "\u0908\u0902\u0927\u0928" : "Fuel";
       this.$.vehDmgL.textContent = g.lang === "hi" ? "\u0928\u0941\u0915\u0938\u093E\u0928" : "Damage";
-      this.$.keys.innerHTML = g.lang === "hi" ? "<kbd>WASD</kbd> \u091A\u0932\u094B \xB7 <kbd>E</kbd> \u092C\u093E\u0924/\u0915\u093E\u092E \xB7 <kbd>Tab</kbd> \u092B\u094B\u0928 \xB7 <kbd>F</kbd> \u0917\u093E\u0921\u093C\u0940 \xB7 <kbd>V</kbd> \u0915\u0948\u092E\u0930\u093E \xB7 <kbd>Esc</kbd> \u0930\u094B\u0915\u094B" : "<kbd>WASD</kbd> move \xB7 <kbd>E</kbd> interact \xB7 <kbd>Tab</kbd> phone \xB7 <kbd>F</kbd> vehicle \xB7 <kbd>R</kbd> punch \xB7 <kbd>V</kbd> camera \xB7 <kbd>Esc</kbd> pause";
+      this.$.keys.innerHTML = g.lang === "hi" ? "<kbd>WASD</kbd> \u091A\u0932\u094B \xB7 <kbd>E</kbd> \u092C\u093E\u0924/\u0915\u093E\u092E \xB7 <kbd>Tab</kbd> \u092B\u094B\u0928 \xB7 <kbd>F</kbd> \u0917\u093E\u0921\u093C\u0940 \xB7 <kbd>I</kbd> \u092C\u0948\u0917 \xB7 <kbd>X</kbd> \u{1F54A} Purav Mode \u0909\u0921\u093C\u094B \xB7 <kbd>Esc</kbd> \u0930\u094B\u0915\u094B" : "<kbd>WASD</kbd> move \xB7 <kbd>E</kbd> interact \xB7 <kbd>Tab</kbd> phone \xB7 <kbd>F</kbd> vehicle \xB7 <kbd>R</kbd> punch \xB7 <kbd>I</kbd> bag \xB7 <kbd>X</kbd> \u{1F54A} Purav Mode fly \xB7 <kbd>Esc</kbd> pause";
     }
     show() {
       this.shown = true;
@@ -45062,6 +45072,15 @@ void main() {
       const $ = this.$, c = this._cache;
       const mins = p.clock.minutes, hour = mins / 60, day = p.clock.day;
       if (this.$.purav) this.$.purav.style.display = game.settings?.puravFly && game.player?.flyMode ? "block" : "none";
+      if (this.$.puravBtn) {
+        const isPurav = game.isPuravName ? game.isPuravName() : false;
+        const on = !!(game.settings?.puravFly && game.player?.flyMode);
+        const label = on ? game.lang === "hi" ? "\u{1F54A} PURAV MODE ON \u2014 band karne ke liye tap karo (X)" : "\u{1F54A} PURAV MODE ON \u2014 tap to stop (X)" : isPurav ? game.lang === "hi" ? "\u{1F54A} PURAV MODE \u2014 tap karke uddo!" : "\u{1F54A} PURAV MODE \u2014 tap to fly!" : game.lang === "hi" ? '\u{1F512} PURAV MODE \u2014 naam "Purav" rakho pehle (tap karo)' : '\u{1F512} PURAV MODE \u2014 name yourself "Purav" first (tap)';
+        this._set("puravBtnLabel", this.$.puravBtn, label);
+        this._set("puravBtnBg", null, null, null);
+        this.$.puravBtn.style.background = on ? "linear-gradient(90deg,#1db954,#7a3cff)" : isPurav ? "linear-gradient(90deg,#7a3cff,#ff8a3d)" : "linear-gradient(90deg,#5a5f6a,#3c4048)";
+        this.$.puravBtn.style.opacity = isPurav || on ? "1" : "0.85";
+      }
       this._set("clock", $.clock, formatClock(mins));
       const month = game.weather.monthName(day);
       const dayLabel = game.lang === "hi" ? `\u0926\u093F\u0928 ${day} \xB7 ${month}` : `Day ${day} \xB7 ${month}`;
@@ -45538,7 +45557,8 @@ void main() {
       <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-shadows" ${s.shadows ? "checked" : ""}> ${g.lang === "hi" ? "\u0938\u0942\u0930\u091C \u0915\u0940 \u092A\u0930\u091B\u093E\u0908\u0902 (\u0927\u0940\u092E\u0947 \u0932\u0948\u092A\u091F\u0949\u092A \u092A\u0930 \u092C\u0902\u0926 \u0930\u0916\u094B)" : "Sun shadows (leave off on slower laptops)"}</label></div>
     <div class="field"><label>${t("showFps")}</label>
       <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-fps" ${s.showFps ? "checked" : ""}> ${g.lang === "hi" ? "FPS \u0914\u0930 \u0921\u094D\u0930\u0949 \u0915\u0949\u0932 \u0926\u093F\u0916\u093E\u0913" : "Show FPS & draw calls"}</label></div>
-      <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-purav" ${s.puravFly ? "checked" : ""}> \u{1F54A} <b>PURAV MODE</b> \u2014 ${g.lang === "hi" ? '\u0915\u094D\u0930\u093F\u090F\u091F\u093F\u0935 \u092B\u094D\u0932\u093E\u0908: Space \u090A\u092A\u0930 \xB7 Ctrl \u0928\u0940\u091A\u0947 \xB7 Shift \u0924\u0947\u091C\u093C \xB7 X \u092D\u0940 \u0926\u092C\u093E \u0938\u0915\u0924\u0947 \u0939\u094B (\u0938\u093F\u0930\u094D\u092B\u093C "Purav" \u0928\u093E\u092E \u0915\u0947 \u0932\u093F\u090F)' : 'Creative fly: Space up \xB7 Ctrl down \xB7 Shift boost \xB7 X also works (only for the name "Purav")'}</label></div>
+      <label class="row small-txt" style="gap:8px"><input type="checkbox" data-change="set-purav" ${s.puravFly ? "checked" : ""}> \u{1F54A} <b>PURAV MODE</b> \u2014 ${g.lang === "hi" ? '\u0915\u094D\u0930\u093F\u090F\u091F\u093F\u0935 \u092B\u094D\u0932\u093E\u0908: Space \u090A\u092A\u0930 \xB7 Ctrl \u0928\u0940\u091A\u0947 \xB7 Shift \u0924\u0947\u091C\u093C \xB7 X \u092D\u0940 \u0926\u092C\u093E \u0938\u0915\u0924\u0947 \u0939\u094B (\u0938\u093F\u0930\u094D\u092B\u093C "Purav" \u0928\u093E\u092E \u0915\u0947 \u0932\u093F\u090F)' : 'Creative fly: Space up \xB7 Ctrl down \xB7 Shift boost \xB7 X also works (only for the name "Purav")'}</label>
+      <div class="row" style="gap:8px;margin-top:6px"><button class="btn small primary" data-act="purav-rename">\u{1F54A} ${g.lang === "hi" ? '\u092E\u0947\u0930\u093E \u0928\u093E\u092E "Purav" rakho \u2014 Purav Mode unlock karo' : 'Set my name to "Purav" \u2014 unlock Purav Mode'}</button></div></div>
     <div class="field"><label>${t("language")}</label>
       <div class="seg"><button class="${g.lang === "en" ? "on" : ""}" data-act="lang-en">English</button><button class="${g.lang === "hi" ? "on" : ""}" data-act="lang-hi">\u0939\u093F\u0902\u0926\u0940</button></div></div>
     <div class="hr"></div>
@@ -46679,6 +46699,16 @@ void main() {
           g.audio?.resume();
           g.audio?.bell();
           break;
+        case "purav-rename": {
+          if (g.profile?.profile) {
+            g.profile.profile.name = "Purav";
+            if (typeof g.save === "function") g.save();
+            g.audio?.bell();
+            this.toast(g.lang === "hi" ? '\u{1F54A} Ab tum "Purav" ho \u2014 X dabao ya upar wala \u{1F54A} PURAV MODE button tap karo, uddo!' : '\u{1F54A} You are now "Purav" \u2014 press X or tap the \u{1F54A} PURAV MODE button, fly away!', "gold", 5200);
+            this.refreshOverlay();
+          }
+          break;
+        }
         case "tutorial-replay":
           g.openTutorial();
           break;
@@ -48040,7 +48070,7 @@ void main() {
       const on = force != null ? !!force : !this.settings.puravFly;
       if (on && !this.isPuravName()) {
         this.audio?.error();
-        this.toast(hi ? '\u{1F54A} Purav Mode sirf "Purav" naam wale character ke liye hai \u2014 naya character "Purav" banao!' : '\u{1F54A} Purav Mode is only for the character named "Purav" \u2014 create a new character named Purav!', "bad", 4600);
+        this.toast(hi ? '\u{1F54A} Purav Mode sirf "Purav" naam wale character ke liye hai \u2014 Phone \u2192 Settings me "Purav" naam rakho button dabao!' : '\u{1F54A} Purav Mode is only for the character named "Purav" \u2014 press "Set my name to Purav" in Phone \u2192 Settings!', "bad", 5200);
         return false;
       }
       if (on && (this.vehicleSys.driving || this.player.inside || this.player.frozen || this.life?.trainRide)) {

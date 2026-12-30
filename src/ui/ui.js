@@ -549,6 +549,16 @@ export class UI {
       case 'storage-close': this.closeOverlay(); break;
       // ---------- settings
       case 'audio-test': g.audio?.init(); g.audio?.resume(); g.audio?.bell(); break;
+      case 'purav-rename': {
+        if (g.profile?.profile) {
+          g.profile.profile.name = 'Purav';
+          if (typeof g.save === 'function') g.save();
+          g.audio?.bell();
+          this.toast(g.lang === 'hi' ? '🕊 Ab tum "Purav" ho — X dabao ya upar wala 🕊 PURAV MODE button tap karo, uddo!' : '🕊 You are now "Purav" — press X or tap the 🕊 PURAV MODE button, fly away!', 'gold', 5200);
+          this.refreshOverlay();
+        }
+        break;
+      }
       case 'tutorial-replay': g.openTutorial(); break;
       case 'tutorial-ok': g.dismissTutorial(); this.closeOverlay(); break;
       case 'controls-open': g.openControls(); break;

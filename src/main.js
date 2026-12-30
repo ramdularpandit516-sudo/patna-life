@@ -1194,7 +1194,7 @@ class Game {
     const on = force != null ? !!force : !this.settings.puravFly;
     if (on && !this.isPuravName()) {
       this.audio?.error();
-      this.toast(hi ? '🕊 Purav Mode sirf "Purav" naam wale character ke liye hai — naya character "Purav" banao!' : '🕊 Purav Mode is only for the character named "Purav" — create a new character named Purav!', 'bad', 4600);
+      this.toast(hi ? '🕊 Purav Mode sirf "Purav" naam wale character ke liye hai — Phone → Settings me "Purav" naam rakho button dabao!' : '🕊 Purav Mode is only for the character named "Purav" — press "Set my name to Purav" in Phone → Settings!', 'bad', 5200);
       return false;
     }
     if (on && (this.vehicleSys.driving || this.player.inside || this.player.frozen || this.life?.trainRide)) {

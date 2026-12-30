@@ -62,6 +62,9 @@ export class Hud {
           <div><div class="vbar"><i id="veh-fuel" style="width:100%"></i></div><small id="veh-fuel-l">Fuel</small></div>
           <div><div class="vbar"><i id="veh-dmg" style="width:0%;background:#e4584f"></i></div><small id="veh-dmg-l">Damage</small></div>
         </div>
+        <div id="hud-purav-btn-wrap" style="text-align:center;margin-bottom:36px">
+          <button id="hud-purav-btn" type="button" style="pointer-events:auto;cursor:pointer;border:0;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;background:linear-gradient(90deg,#7a3cff,#ff8a3d);box-shadow:0 4px 14px rgba(0,0,0,.35)">🕊 PURAV MODE</button>
+        </div>
         <div class="prompt" id="hud-prompt"><kbd>E</kbd><span id="hud-prompt-text"></span><small id="hud-prompt-sub"></small></div>
       </div>
       <div class="crosshair" id="hud-cross"></div>`;
@@ -73,10 +76,16 @@ export class Hud {
       quest: q('#hud-quest'), net: q('#hud-net'), fps: q('#hud-fps'), keys: q('#hud-keys'), shift: q('#hud-shift'), veh: q('#hud-veh'),
       vehSpeed: q('#veh-speed'), vehFuel: q('#veh-fuel'), vehDmg: q('#veh-dmg'), vehFuelL: q('#veh-fuel-l'), vehDmgL: q('#veh-dmg-l'),
       prompt: q('#hud-prompt'), promptText: q('#hud-prompt-text'), promptSub: q('#hud-prompt-sub'), cross: q('#hud-cross'), wanted: q('#hud-wanted'),
-      purav: q('#hud-purav'),
+      purav: q('#hud-purav'), puravBtn: q('#hud-purav-btn'),
     };
     this.mmCtx = this.$.minimap.getContext('2d');
     this._mmW = 376;
+    if (this.$.puravBtn) {
+      this.$.puravBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.game && this.game.togglePuravFly) this.game.togglePuravFly();
+      });
+    }
     this.refreshStatic();
   }
 
@@ -88,8 +97,8 @@ export class Hud {
     this.$.vehFuelL.textContent = g.lang === 'hi' ? 'ईंधन' : 'Fuel';
     this.$.vehDmgL.textContent = g.lang === 'hi' ? 'नुकसान' : 'Damage';
     this.$.keys.innerHTML = g.lang === 'hi'
-      ? '<kbd>WASD</kbd> चलो · <kbd>E</kbd> बात/काम · <kbd>Tab</kbd> फोन · <kbd>F</kbd> गाड़ी · <kbd>V</kbd> कैमरा · <kbd>Esc</kbd> रोको'
-      : '<kbd>WASD</kbd> move · <kbd>E</kbd> interact · <kbd>Tab</kbd> phone · <kbd>F</kbd> vehicle · <kbd>R</kbd> punch · <kbd>V</kbd> camera · <kbd>Esc</kbd> pause';
+      ? '<kbd>WASD</kbd> चलो · <kbd>E</kbd> बात/काम · <kbd>Tab</kbd> फोन · <kbd>F</kbd> गाड़ी · <kbd>I</kbd> बैग · <kbd>X</kbd> 🕊 Purav Mode उड़ो · <kbd>Esc</kbd> रोको'
+      : '<kbd>WASD</kbd> move · <kbd>E</kbd> interact · <kbd>Tab</kbd> phone · <kbd>F</kbd> vehicle · <kbd>R</kbd> punch · <kbd>I</kbd> bag · <kbd>X</kbd> 🕊 Purav Mode fly · <kbd>Esc</kbd> pause';
   }
 
   show() { this.shown = true; this.el.classList.remove('hidden'); }
@@ -153,6 +162,21 @@ export class Hud {
 
     // clock & weather
     if (this.$.purav) this.$.purav.style.display = (game.settings?.puravFly && game.player?.flyMode) ? 'block' : 'none';
+    if (this.$.puravBtn) {
+      const isPurav = game.isPuravName ? game.isPuravName() : false;
+      const on = !!(game.settings?.puravFly && game.player?.flyMode);
+      const label = on
+        ? (game.lang === 'hi' ? '🕊 PURAV MODE ON — band karne ke liye tap karo (X)' : '🕊 PURAV MODE ON — tap to stop (X)')
+        : isPurav
+          ? (game.lang === 'hi' ? '🕊 PURAV MODE — tap karke uddo!' : '🕊 PURAV MODE — tap to fly!')
+          : (game.lang === 'hi' ? '🔒 PURAV MODE — naam "Purav" rakho pehle (tap karo)' : '🔒 PURAV MODE — name yourself "Purav" first (tap)');
+      this._set('puravBtnLabel', this.$.puravBtn, label);
+      this._set('puravBtnBg', null, null, null);
+      this.$.puravBtn.style.background = on
+        ? 'linear-gradient(90deg,#1db954,#7a3cff)'
+        : isPurav ? 'linear-gradient(90deg,#7a3cff,#ff8a3d)' : 'linear-gradient(90deg,#5a5f6a,#3c4048)';
+      this.$.puravBtn.style.opacity = isPurav || on ? '1' : '0.85';
+    }
     this._set('clock', $.clock, formatClock(mins));
     const month = game.weather.monthName(day);
     const dayLabel = game.lang === 'hi' ? `दिन ${day} · ${month}` : `Day ${day} · ${month}`;
