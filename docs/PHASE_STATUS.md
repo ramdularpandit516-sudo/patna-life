@@ -62,6 +62,22 @@ as verified. Anything else is listed as unverified or missing.
   hall) for ₹60 — the nearest rake rolls into the station, the player rides at the coach doorway in first person,
   `E` alights trackside anywhere, and the ride auto-ends at the next-station distance. Verified by a live diagnostic
   (board → dist grows → alight, camera mode restored).
+- **Patna–Gaya MEMU corridor (30 Dec, fourth round):** a dedicated, game-compressed (92 km → 27.6 km) rail line
+  south from Patna Junction with the real station sequence — Parsa Bazar, Ramgovindsingh Mahuli, Punpun Ghat,
+  Punpun, Jatdumri, Pothahi, Nadwan, Taregna, Nadaul, Karona, Jehanabad, Jehanabad Court, Tehta, Makhdumpur Gaya,
+  Bela, Ore, Chakand, Gaya Junction (19 stops). Each station gets a platform, shelter with blue tin roof, benches,
+  lamp posts, a station building and a double-sided printed name board; farmland patchwork, trees and village
+  houses fill the line, and a stepped Mahabodhi-style temple stands at Gaya. The rake (loco + 4 coaches with
+  window pillars, seats, luggage racks, ceiling fans) runs the corridor ping-pong style, dwelling 6 s at halts
+  and 12 s at termini. Boarding is by `E` at the coach door whenever it is stopped (it holds at Patna Jn while the
+  player waits on the platform); inside, you sit at a window seat in first person, buy the ₹60 ticket before the
+  TTE checks you (~260 m in; no ticket = ₹200 fine), hear station announcements (Hindi TTS) and the two-tone horn
+  on departure, hear rail-joint clickety-clack and a speed-tracking rumble (synth in `audio.js`), and alight with
+  `E` at any station. Hold **Shift** inside for ×3 speed. Phone → Map shows the live 63245 time-table (next
+  station, speed, per-station ETAs) — check it on mobile before heading to the platform. Patna Junction itself got
+  glossy platform slabs (specular streaks in sun/moonlight), canopy light strips with real point lights at night,
+  and a footbridge over the tracks. Purav Mode fly speed raised (27 / 92 m/s boost) and its range extended down
+  the whole corridor; the flying contact-shadow disc is hidden while airborne.
 - **Chasing police:** with wanted ★>0 outdoors, a uniformed constable spawns behind the player and pursues on foot
   (6.1 m/s, slides around obstacles); sustained contact ≥0.85 s triggers the existing arrest → case → jail flow;
   entering a building/vehicle/train or outrunning him (90 m) breaks the chase. The stationary thana check remains as

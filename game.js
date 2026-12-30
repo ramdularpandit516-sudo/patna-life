@@ -32295,6 +32295,20 @@ void main() {
         kit.box(shed, 40, 0.22, 6.4, 0, 4.4, -11 - i * 7.5, 0, 0.06);
         for (const px of [-17, -6, 6, 17]) kit.cyl(shed, 0.14, 0.18, 4.3, px, 2.15, -11 - i * 7.5, 6);
       }
+      const platFloor = kit.phong("#948f84", { specular: "#ffe9c0", shininess: 85 });
+      kit.box(platFloor, 86, 0.24, 5.2, 0, 0.12, -8.6);
+      kit.box(platFloor, 86, 0.24, 5.2, 0, 0.12, -20.5);
+      for (const lz of [-11, -18.5, -26]) for (const lx of [-16, -8, 0, 8, 16]) kit.box(warm, 1.5, 0.1, 0.4, lx, 4.18, lz);
+      {
+        const fbX = 30;
+        kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, 9);
+        kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, -24);
+        kit.box(steel, 3.2, 0.5, 36, fbX, 7.35, -7.5);
+        kit.box(cream, 3.4, 0.18, 36.4, fbX, 7.68, -7.5);
+        for (const rz of [-25.2, 10.2]) kit.box(steel, 0.14, 1, 35, fbX, 8.25, rz);
+        for (let s = 0; s < 7; s++) kit.box(cream, 2.2, 0.32, 1.1, fbX, 0.8 + s * 0.95, 12.6 - s * 0.8);
+        blockers.push({ x: -1275 + fbX, z: 1117 + 9, r: 1.9 }, { x: -1275 + fbX, z: 1117 - 24, r: 1.9 });
+      }
       const g = kit.finalize(group);
       g.position.set(-1275, 0, 1117);
       for (const bx of [-22, -11, 0, 11, 22]) blockers.push({ x: -1275 + bx, z: 1117, r: 8.8 });
@@ -35373,6 +35387,7 @@ void main() {
   }
 
   // src/world/streetlife.js
+  init_textures();
   var KEEP_CLEAR = [
     [-590, -300, 4.5],
     [-610, -154, 4.5],
@@ -36900,6 +36915,311 @@ void main() {
       stats.cows = cows;
       stats.dogs = dogs;
     }
+    let gayaTrain = null;
+    {
+      let pushLandmarkGaya = function(st) {
+        if (LANDMARKS.some((l) => l.id === "stn_" + st.code)) return;
+        LANDMARKS.push({
+          id: "stn_" + st.code,
+          pos: [Math.round(st.x), Math.round(st.z)],
+          radius: 240,
+          map: true,
+          prio: 2,
+          name: { en: st.name + " Railway Station", hi: st.hi + " \u0930\u0947\u0932\u0935\u0947 \u0938\u094D\u091F\u0947\u0936\u0928" },
+          desc: { en: `Station on the Patna\u2013Gaya line (${st.km} km from Patna Jn, compressed in-game).`, hi: `\u092A\u091F\u0928\u093E\u2013\u0917\u092F\u093E \u0932\u093E\u0907\u0928 \u0915\u093E \u0938\u094D\u091F\u0947\u0936\u0928 (\u092A\u091F\u0928\u093E \u091C\u0902\u0915\u094D\u0936\u0928 \u0938\u0947 ${st.km} \u0915\u093F\u092E\u0940, \u0917\u0947\u092E \u092E\u0947\u0902 \u0938\u0902\u0915\u0941\u091A\u093F\u0924)\u0964` }
+        });
+      };
+      const GAYA_STATIONS = [
+        { name: "Patna Junction", hi: "\u092A\u091F\u0928\u093E \u091C\u0902\u0915\u094D\u0936\u0928", code: "PNBE", km: 0 },
+        { name: "Parsa Bazar", hi: "\u092A\u093E\u0930\u0938\u093E \u092C\u093E\u091C\u093C\u093E\u0930", code: "PRBZ", km: 6 },
+        { name: "Ramgovindsingh Mahuli", hi: "\u0930\u093E\u092E\u0917\u094B\u0935\u093F\u0902\u0926\u0938\u093F\u0902\u0939 \u092E\u0939\u0941\u0932\u0940", code: "RSMN", km: 10 },
+        { name: "Punpun Ghat", hi: "\u092A\u0941\u0928\u092A\u0941\u0928 \u0918\u093E\u091F", code: "PNUG", km: 12 },
+        { name: "Punpun", hi: "\u092A\u0941\u0928\u092A\u0941\u0928", code: "PPN", km: 13 },
+        { name: "Jatdumri", hi: "\u091C\u0924\u0926\u0941\u092E\u0930\u0940", code: "JTDM", km: 15 },
+        { name: "Pothahi", hi: "\u092A\u094B\u0920\u093E\u0939\u0940", code: "PFT", km: 19 },
+        { name: "Nadwan", hi: "\u0928\u0926\u0935\u093E\u0928", code: "NDW", km: 24 },
+        { name: "Taregna", hi: "\u0924\u0930\u0947\u0917\u0928\u093E", code: "TEA", km: 30 },
+        { name: "Nadaul", hi: "\u0928\u0926\u094C\u0932", code: "NDU", km: 36 },
+        { name: "Karona", hi: "\u0915\u0930\u094B\u0928\u093E", code: "KRON", km: 40 },
+        { name: "Jehanabad", hi: "\u091C\u0939\u093E\u0928\u093E\u092C\u093E\u0926", code: "JHD", km: 45 },
+        { name: "Jehanabad Court", hi: "\u091C\u0939\u093E\u0928\u093E\u092C\u093E\u0926 \u0915\u094B\u0930\u094D\u091F", code: "JHDC", km: 48 },
+        { name: "Tehta", hi: "\u0924\u0947\u0939\u091F\u093E", code: "THA", km: 58 },
+        { name: "Makhdumpur Gaya", hi: "\u092E\u0916\u0926\u0941\u092E\u092A\u0941\u0930 \u0917\u092F\u093E", code: "MDE", km: 62 },
+        { name: "Bela", hi: "\u092C\u0947\u0932\u093E", code: "BELA", km: 73 },
+        { name: "Ore", hi: "\u0913\u0930\u0947", code: "ORE", km: 79 },
+        { name: "Chakand", hi: "\u091A\u0915\u0902\u0926", code: "CKH", km: 83 },
+        { name: "Gaya Junction", hi: "\u0917\u092F\u093E \u091C\u0902\u0915\u094D\u0936\u0928", code: "GAYA", km: 92 }
+      ];
+      const GSCALE = 300;
+      const pathPts = [];
+      const NSEG = 72, GLEN = 92 * GSCALE;
+      for (let i = 0; i <= NSEG; i++) {
+        const t2 = i / NSEG;
+        const z = 1092 + t2 * GLEN;
+        const x = -1266 - 4200 * t2 + Math.sin(t2 * Math.PI * 3.1) * 330 * Math.sin(Math.PI * t2);
+        pathPts.push([x, z]);
+      }
+      const gayaWay = { p: pathPts.flat() };
+      let pathLen = 0;
+      for (let i = 1; i < pathPts.length; i++) pathLen += Math.hypot(pathPts[i][0] - pathPts[i - 1][0], pathPts[i][1] - pathPts[i - 1][1]);
+      const C3 = (h) => {
+        const c = new Color(h);
+        return [c.r, c.g, c.b];
+      };
+      const rep4 = (c) => [...c, ...c, ...c, ...c];
+      const strip = (pts, width, y, colorHex, offset = 0) => {
+        const cc = rep4(C3(colorHex));
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+          const dx = bx - ax, dz = bz - az, L2 = Math.hypot(dx, dz) || 1;
+          const nx = dz / L2, nz = -dx / L2, hw = width / 2;
+          const ox = nx * offset, oz = nz * offset;
+          plain.quad(
+            [ax - nx * hw + ox, y, az - nz * hw + oz],
+            [ax + nx * hw + ox, y, az + nz * hw + oz],
+            [bx + nx * hw + ox, y, bz + nz * hw + oz],
+            [bx - nx * hw + ox, y, bz - nz * hw + oz],
+            [0, 1, 0],
+            [0, 0, 1, 0, 1, 1, 0, 1],
+            cc
+          );
+        }
+      };
+      const samplePath = (step) => {
+        const pts = [];
+        for (let d = 0; d <= pathLen; d += step) {
+          const pt = pointAtDistance(gayaWay.p, d);
+          pts.push([pt.x, pt.z]);
+        }
+        const last = pathPts[pathPts.length - 1];
+        pts.push([...last]);
+        return pts;
+      };
+      {
+        const fieldCols = ["#7fae56", "#97b95f", "#b5a26b", "#6f9c4c", "#c2ab72", "#85a854", "#a8a05e"];
+        const pts = samplePath(230);
+        for (let i = 1; i < pts.length; i++) {
+          const cc = rep4(C3(fieldCols[Math.floor(R() * fieldCols.length)]));
+          const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+          const dx = bx - ax, dz = bz - az, L2 = Math.hypot(dx, dz) || 1;
+          const nx = dz / L2, nz = -dx / L2, W22 = 460;
+          plain.quad([ax - nx * W22, -0.03, az - nz * W22], [ax + nx * W22, -0.03, az + nz * W22], [bx + nx * W22, -0.03, bz + nz * W22], [bx - nx * W22, -0.03, bz - nz * W22], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], cc);
+        }
+      }
+      {
+        const gt = makeGroundTexture();
+        gt.repeat.set(14e3 / 40, 23e3 / 40);
+        const gm = new Mesh(new PlaneGeometry(14e3, 23e3), new MeshLambertMaterial({ map: gt, color: 14209728 }));
+        gm.rotation.x = -Math.PI / 2;
+        gm.position.set(-3600, -0.09, 17500);
+        group.add(gm);
+      }
+      const ballastPts = samplePath(120);
+      strip(ballastPts, 4.9, 0.05, "#776e60");
+      strip(ballastPts, 0.17, 0.15, "#c9ced4", 0.75);
+      strip(ballastPts, 0.17, 0.15, "#c9ced4", -0.75);
+      {
+        const cc = rep4(C3("#4a3b2c"));
+        for (let d = 0; d < pathLen; d += 3) {
+          const pt = pointAtDistance(gayaWay.p, d);
+          const pt2 = pointAtDistance(gayaWay.p, Math.min(pathLen, d + 0.55));
+          const fx = Math.sin(pt.angle), fz = Math.cos(pt.angle);
+          const px2 = fz, pz2 = -fx;
+          const C2 = (P, along, side) => [P.x + fx * along + px2 * side, 0.09, P.z + fz * along + pz2 * side];
+          plain.quad(
+            C2(pt, -0.27, -1.25),
+            C2(pt, -0.27, 1.25),
+            C2(pt2, 0.27, 1.25),
+            C2(pt2, 0.27, -1.25),
+            [0, 1, 0],
+            [0, 0, 1, 0, 1, 1, 0, 1],
+            cc
+          );
+        }
+      }
+      const greensC = ["#437c3a", "#4c8a3f", "#356b34", "#598f43"];
+      for (let d = 200; d < pathLen; d += 90 + R() * 130) {
+        const pt = pointAtDistance(gayaWay.p, d);
+        const side = R() < 0.5 ? -1 : 1, off = 14 + R() * 80;
+        const px = Math.cos(pt.angle) * side, pz = -Math.sin(pt.angle) * side;
+        const x = pt.x + px * off, z = pt.z + pz * off;
+        if (geo.nearRoad(x, z, 3) && d < 6e3) continue;
+        plain.box(x, 1.2, z, 0.3, 2.4, 0.3, 0, "#6b523a", { noBottom: true });
+        plain.box(x, 3.1, z, 3.4 + R() * 1.6, 2.3, 3.4 + R() * 1.6, R() * 3, greensC[Math.floor(R() * 4)], { top: 1.08 });
+        plain.box(x + 1.2, 2.5, z + 0.6, 2.2, 1.6, 2.2, R() * 3, greensC[Math.floor(R() * 4)], { top: 1.05 });
+      }
+      const houseCols = ["#e3d5bb", "#d9c6ab", "#c97b9a", "#7fb3a8", "#e8b64c", "#d97b57", "#cfd6d2"];
+      const roofCols = ["#8a4a34", "#6e3a2a", "#7a5a44", "#5d4a3a"];
+      const village = (cx, cz, n) => {
+        for (let i = 0; i < n; i++) {
+          const a = R() * 6.28, rr = 55 + R() * 110;
+          const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+          const yaw = R() * 6.28, w = 5 + R() * 4, dep = 4 + R() * 3, h = 2.8 + R() * 1.6;
+          plain.box(x, h / 2, z, w, h, dep, yaw, houseCols[Math.floor(R() * houseCols.length)], { top: 1.03, noBottom: true });
+          plain.box(x, h + 0.18, z, w + 0.5, 0.35, dep + 0.5, yaw, roofCols[Math.floor(R() * roofCols.length)], { top: 1.06 });
+          geo.addBlocker(x, z, Math.max(w, dep) * 0.42);
+        }
+      };
+      const stops = [];
+      for (const st of GAYA_STATIONS) {
+        const s = st.km / 92 * pathLen;
+        const pt = pointAtDistance(gayaWay.p, s);
+        stops.push({ name: st.name, hi: st.hi, code: st.code, km: st.km, s, x: pt.x, z: pt.z, angle: pt.angle });
+      }
+      stops[0].s = Math.min(stops[0].s + 70, pathLen - 70);
+      stops[stops.length - 1].s = Math.max(stops[stops.length - 1].s - 70, 70);
+      const signMatsG = /* @__PURE__ */ new Map();
+      for (let si = 0; si < stops.length; si++) {
+        const st = stops[si];
+        const fx = Math.sin(st.angle), fz = Math.cos(st.angle);
+        const px = fz, pz = -fx;
+        const platC = [st.x + px * 5.4, st.z + pz * 5.4];
+        plain.box(platC[0], 0.1, platC[1], 4.8, 0.24, 150, st.angle, "#a39d90", { top: 1.04 });
+        for (let d = -52; d <= 52; d += 16) {
+          plain.box(platC[0] + fx * d + px * 1.8, 1.5, platC[1] + fz * d + pz * 1.8, 0.24, 2.8, 0.24, st.angle, "#5d646b", { noBottom: true });
+        }
+        plain.box(platC[0], 3, platC[1], 5.6, 0.16, 118, st.angle, "#274f7c", { top: 1.06 });
+        plain.box(platC[0], 3.12, platC[1], 5, 0.1, 118, st.angle, "#3a6ea8", { top: 1.08 });
+        for (const d of [-34, 0, 34]) {
+          plain.box(platC[0] + fx * d + px * 1.2, 0.62, platC[1] + fz * d + pz * 1.2, 1.9, 0.12, 0.5, st.angle + Math.PI / 2, "#7a5a34");
+          plain.box(platC[0] + fx * d - px * 2, 2.3, platC[1] + fz * d - pz * 2, 0.13, 4.6, 0.13, st.angle, "#3d3a36", { noBottom: true });
+          plain.box(platC[0] + fx * d - px * 2, 4.65, platC[1] + fz * d - pz * 2, 0.55, 0.16, 0.3, st.angle, "#ffe2a8", { top: 1.15 });
+        }
+        const bx2 = st.x + px * 13.5, bz2 = st.z + pz * 13.5;
+        plain.box(bx2, 2.3, bz2, 11, 4.6, 15, st.angle, "#d9cdb2", { top: 1.03, noBottom: true });
+        plain.box(bx2, 4.8, bz2, 12, 0.4, 16, st.angle, "#8a4a34", { top: 1.06 });
+        plain.box(bx2 - px * 5.6, 1.5, bz2 - pz * 5.6, 0.25, 3, 1.8, st.angle, "#33241a");
+        for (const d of [-4.2, 4.2]) plain.box(bx2 - px * 5.6 + fx * d, 2.7, bz2 - pz * 5.6 + fz * d, 0.22, 1.5, 1.6, st.angle, "#b7563a");
+        geo.addBlocker(bx2, bz2, 4.2);
+        geo.addBlocker(st.x + px * 5.4, st.z + pz * 5.4, 0.1);
+        const nKey = st.code;
+        if (!signMatsG.has(nKey)) {
+          const tex = makeSignTexture([
+            { text: st.hi, hi: true, size: 1.15, color: "#ffffff" },
+            { text: st.name.toUpperCase() + " \xB7 " + st.code, size: 0.85, color: "#ffd166" }
+          ], { bg: "#123a5e", accent: "#f0b03c", gradient: ["#17456e", "#0d2c48"] });
+          signMatsG.set(nKey, new MeshLambertMaterial({ map: tex, emissive: new Color("#ffffff"), emissiveMap: tex, emissiveIntensity: 0.25 }));
+        }
+        const boardMat = signMatsG.get(nKey);
+        const boardF = new Mesh(new PlaneGeometry(11, 1.8), boardMat);
+        boardF.position.set(platC[0] + px * 2.5, 3.3, platC[1] + pz * 2.5);
+        boardF.rotation.y = st.angle - Math.PI / 2;
+        group.add(boardF);
+        const boardB = new Mesh(new PlaneGeometry(11, 1.8), boardMat);
+        boardB.position.set(platC[0] + px * 2.62, 3.3, platC[1] + pz * 2.62);
+        boardB.rotation.y = st.angle + Math.PI / 2;
+        group.add(boardB);
+        for (const d of [-4.6, 4.6]) {
+          plain.box(platC[0] + fx * d + px * 2.55, 1.55, platC[1] + fz * d + pz * 2.55, 0.16, 3.1, 0.16, st.angle, "#3d3a36", { noBottom: true });
+        }
+        village(bx2 - px * 26, bz2 - pz * 26, si === 0 ? 0 : 7);
+        if (["PPN", "JHD", "MDE", "GAYA"].includes(st.code)) {
+          pushLandmarkGaya(st);
+        }
+      }
+      {
+        const gst = stops[stops.length - 1];
+        const fx = Math.sin(gst.angle), fz = Math.cos(gst.angle);
+        const px = -fz, pz = fx;
+        const tx22 = gst.x + px * 70, tz2 = gst.z + pz * 70;
+        const sand = "#c9a06a", sand2 = "#b98f56";
+        plain.box(tx22, 1.2, tz2, 26, 2.4, 26, 0, sand2, { top: 1.03 });
+        let ty = 2.4, tsz = 15;
+        for (let lvl = 0; lvl < 6; lvl++) {
+          plain.box(tx22, ty + 1.7, tz2, tsz, 3.4, tsz, 0, lvl % 2 ? sand2 : sand, { top: 1.05 });
+          ty += 3.4;
+          tsz *= 0.78;
+        }
+        plain.box(tx22, ty + 1.1, tz2, 2.2, 2.2, 2.2, Math.PI / 4, "#e2b23e", { top: 1.15 });
+        geo.addBlocker(tx22, tz2, 11);
+      }
+      stats.gayaStations = stops.length;
+      stats.gayaLen = Math.round(pathLen);
+      const rakeMat = new MeshLambertMaterial({ vertexColors: true });
+      const coachBuilder = () => {
+        const b = new VColBuilder();
+        const BODY = "#1c4f8f", BODY2 = "#e8e2d0", SEAT_A = "#c4502e", SEAT_B = "#2e6db4";
+        b.box(0, 0.42, 0, 2.7, 0.5, 14.6, 0, "#23262b", { top: 0.9 });
+        b.box(-0.95, 0.3, -5, 1.1, 0.6, 2.4, 0, "#17191c");
+        b.box(0.95, 0.3, -5, 1.1, 0.6, 2.4, 0, "#17191c");
+        b.box(-0.95, 0.3, 5, 1.1, 0.6, 2.4, 0, "#17191c");
+        b.box(0.95, 0.3, 5, 1.1, 0.6, 2.4, 0, "#17191c");
+        b.box(0, 0.82, 0, 2.85, 0.3, 15, 0, "#5a4a38", { top: 1.02 });
+        for (const side of [-1, 1]) {
+          b.box(side * 1.42, 1.32, 0, 0.07, 1.05, 15, 0, BODY);
+          b.box(side * 1.44, 1.95, 0, 0.04, 0.3, 15, 0, "#f2c230", { top: 0.95 });
+          for (let wz = -6.6; wz <= 6.61; wz += 1.9) b.box(side * 1.42, 2.32, wz, 0.09, 1.15, 0.24, 0, BODY);
+          b.box(side * 1.42, 2.92, 0, 0.08, 0.34, 15, 0, BODY2);
+          b.box(side * 1.18, 2.52, 0, 0.42, 0.07, 13.5, 0, "#8a8f93");
+          for (let rz = -6.2; rz <= 6.21; rz += 1.55) {
+            const sc = Math.round(rz * 10) % 2 ? SEAT_A : SEAT_B;
+            b.box(side * 0.78, 1.14, rz, 1.02, 0.16, 1.05, 0, sc, { top: 1.05 });
+            b.box(side * 0.78, 1.52, rz - 0.52, 1.02, 0.85, 0.14, 0, sc);
+          }
+        }
+        b.box(0, 3.16, 0, 3, 0.16, 15.3, 0, "#cfd4d9", { top: 1.06 });
+        b.box(0, 3.3, 0, 2.2, 0.14, 14.6, 0, "#b9bfc4", { top: 1.04 });
+        for (const ez of [-7.5, 7.5]) {
+          b.box(-0.98, 1.9, ez, 0.95, 2.1, 0.09, 0, BODY2);
+          b.box(0.98, 1.9, ez, 0.95, 2.1, 0.09, 0, BODY2);
+          b.box(0, 2.78, ez, 1.05, 0.42, 0.09, 0, BODY2);
+        }
+        for (let fz2 = -5; fz2 <= 5; fz2 += 2.5) b.box(0, 2.98, fz2, 0.9, 0.07, 0.28, 0, "#3a3f45");
+        return b.build();
+      };
+      const locoBuilder = () => {
+        const b = new VColBuilder();
+        b.box(0, 0.55, 0, 2.6, 0.45, 14.8, 0, "#26282c", { top: 0.9 });
+        b.box(-1, 0.3, 5.2, 2.3, 0.5, 2.3, 0, "#202226");
+        b.box(1, 0.3, 5.2, 2.3, 0.5, 2.3, 0, "#202226");
+        b.box(-1, 0.3, -5.2, 2.3, 0.5, 2.3, 0, "#202226");
+        b.box(1, 0.3, -5.2, 2.3, 0.5, 2.3, 0, "#202226");
+        b.box(0, 2.1, 0, 2.95, 2.4, 15.4, 0, "#c1352b", { top: 1.08 });
+        b.box(0, 3.42, 0, 2.55, 0.14, 14.8, 0, "#d0d4d8", { top: 0.95 });
+        for (const side of [-1, 1]) {
+          for (let k = 0; k < 3; k++) b.box(side * 1.49, 2.55, -3.4 + k * 3.2, 0.04, 0.62, 1.5, 0, "#1e3048");
+          b.box(side * 1.5, 1.15, 0, 0.04, 0.28, 15, 0, "#f2c230");
+        }
+        b.box(0, 2.6, 7.72, 2.3, 0.8, 0.06, 0, "#182b40");
+        b.box(0, 1.1, 7.72, 2.7, 0.34, 0.07, 0, "#f2c230");
+        b.box(0, 3.85, 1.5, 1.5, 0.08, 0.1, 0, "#3b3f45");
+        b.box(0.35, 4.1, 1.5, 0.07, 0.55, 0.07, 0.4, "#3b3f45");
+        b.box(-0.35, 4.1, 1.5, 0.07, 0.55, 0.07, -0.4, "#3b3f45");
+        b.box(0, 4.38, 1.75, 1.7, 0.07, 0.14, 0, "#2a2d31");
+        return b.build();
+      };
+      const rakeGroup = new Group();
+      rakeGroup.name = "gaya-rake";
+      const locoMesh2 = new Mesh(locoBuilder(), rakeMat);
+      rakeGroup.add(locoMesh2);
+      const coachGeo = coachBuilder();
+      for (let k = 1; k <= 4; k++) {
+        const cm = new Mesh(coachGeo, rakeMat);
+        cm.position.z = -16.4 * k;
+        rakeGroup.add(cm);
+      }
+      group.add(rakeGroup);
+      gayaTrain = {
+        way: gayaWay,
+        len: pathLen,
+        s: stops[0].s,
+        dir: 1,
+        speed: 0,
+        cruise: 34,
+        accel: 3.2,
+        linear: true,
+        dwell: 24,
+        stopIdx: 0,
+        nextIdx: 1,
+        stops,
+        group: rakeGroup,
+        gap: 16.4,
+        events: [],
+        speedMul: 1,
+        stopped: true,
+        atStation: stops[0]
+      };
+    }
     {
       const MZ = -140, MX0 = -980, MX1 = -560, STEP = 28;
       const pierCols = ["#b8b4aa", "#beb9ae", "#b2aea3"];
@@ -37273,6 +37593,47 @@ void main() {
       locoMesh.instanceMatrix.needsUpdate = true;
       coachMesh.instanceMatrix.needsUpdate = true;
     }
+    function updateGayaTrain(dt) {
+      const tr = gayaTrain;
+      if (!tr) return;
+      if (tr.dwell > 0) {
+        tr.dwell -= dt;
+        tr.speed = 0;
+        if (tr.dwell <= 0) tr.events.push({ type: "depart", name: tr.stops[tr.stopIdx].name, idx: tr.stopIdx });
+      } else {
+        const target = tr.stops[tr.nextIdx].s;
+        const dist = Math.abs(target - tr.s);
+        const cruise = tr.cruise * (tr.speedMul || 1);
+        tr.speed = Math.min(tr.speed + tr.accel * dt * (tr.speedMul || 1), cruise, Math.max(2, dist * 0.5));
+        tr.s += tr.dir * tr.speed * dt;
+        const passed = tr.dir > 0 ? tr.s >= target : tr.s <= target;
+        if (passed || dist < 0.8) {
+          tr.s = target;
+          tr.speed = 0;
+          tr.stopIdx = tr.nextIdx;
+          const stn = tr.stops[tr.stopIdx];
+          tr.atStation = stn;
+          const terminal = tr.stopIdx === 0 || tr.stopIdx === tr.stops.length - 1;
+          tr.dwell = terminal ? 12 : 6;
+          tr.events.push({ type: "arrive", name: stn.name, idx: tr.stopIdx, terminal });
+          if (tr.stopIdx >= tr.stops.length - 1) {
+            tr.dir = -1;
+            tr.nextIdx = tr.stops.length - 2;
+          } else if (tr.stopIdx <= 0) {
+            tr.dir = 1;
+            tr.nextIdx = 1;
+          } else tr.nextIdx = tr.stopIdx + tr.dir;
+        }
+      }
+      const wrapped = (tr.s % tr.len + tr.len) % tr.len;
+      const pt = pointAtDistance(tr.way.p, wrapped);
+      const h = pt.angle + (tr.dir < 0 ? Math.PI : 0);
+      const bob = Math.sin(performance.now() / 110 + tr.s * 0.05) * 0.012 * Math.min(1, tr.speed / 8);
+      tr.group.position.set(pt.x, 0.1 + bob, pt.z);
+      tr.group.rotation.y = h;
+      tr.stopped = tr.dwell > 0;
+      tr.heading = h;
+    }
     const traffic = [];
     const trafficMeshes = [];
     {
@@ -37414,6 +37775,7 @@ void main() {
       group,
       stats,
       trains,
+      gayaTrain,
       wireSpans,
       stallSpots,
       poleSpots,
@@ -37433,6 +37795,7 @@ void main() {
         const slow = (1 - night * 0.25) * (1 - (env.rain || 0) * 0.2);
         updateTraffic(step * slow);
         updateTrains(step);
+        updateGayaTrain(step);
         if (currentPts && wireSpans.length) {
           const pulses = currentPts.userData.pulses;
           const arr = currentPts.geometry.attributes.position.array;
@@ -38306,7 +38669,7 @@ void main() {
       const tbuckets = /* @__PURE__ */ new Map();
       for (let i = 0; i < N; i++) {
         const [x, z, s] = treePos[i];
-        const key = cellKey(x, z, 320);
+        const key = cellKey(x, z, 480);
         let b = tbuckets.get(key);
         if (!b) {
           b = { t: [], f: [], f2: [], f3: [], lf: [], c1: [], c2: [], c3: [] };
@@ -38424,7 +38787,7 @@ void main() {
       const lbuckets = /* @__PURE__ */ new Map();
       for (let i = 0; i < N; i++) {
         const l = lamps[i];
-        const key = cellKey(l.x, l.z, 320);
+        const key = cellKey(l.x, l.z, 480);
         let b = lbuckets.get(key);
         if (!b) {
           b = { p: [], a: [], h: [] };
@@ -38769,7 +39132,7 @@ void main() {
     env.fogNear = near;
     env.fogFar = far;
     if (camera) {
-      const wantFar = Math.max(draw + 1500, 3e3);
+      const wantFar = Math.min(2300, Math.max(1650, far * 1.35 + 250));
       if (Math.abs(camera.far - wantFar) > 60) {
         camera.far = wantFar;
         camera.updateProjectionMatrix();
@@ -38888,6 +39251,7 @@ void main() {
     const shadowGeo = tint(new CircleGeometry(0.46, 14).rotateX(-Math.PI / 2).translate(0, 0.025, 0), "#2e2c24");
     const shadow = new Mesh(shadowGeo, MATERIAL);
     shadow.scale.set(1, 1, 1.25);
+    shadow.userData.isShadow = true;
     g.add(shadow);
     const mkLeg = (side) => {
       const parts = [
@@ -39102,6 +39466,10 @@ void main() {
       }
       const spec = lookFromProfile(this.game.profile);
       this.avatar = buildHumanoid(spec);
+      this._shadowMesh = null;
+      this.avatar.group.traverse((o) => {
+        if (o.userData && o.userData.isShadow) this._shadowMesh = o;
+      });
       this.group.add(this.avatar.group);
     }
     teleport(x, z, heading) {
@@ -39179,12 +39547,12 @@ void main() {
         const mx0 = fx0 * iz2 + rx0 * ix2, mz0 = fz0 * iz2 + rz0 * ix2;
         const ml0 = Math.hypot(mx0, mz0);
         const moving0 = ml0 > 0.01;
-        const spd = input.shift ? 44 : 17;
+        const spd = input.shift ? 92 : 27;
         this.speed = damp2(this.speed, moving0 ? spd : 0, 5, dt);
         if (moving0) {
           this.heading = dampAngle(this.heading, Math.atan2(mx0, mz0), 10, dt);
-          this.x = clamp2(this.x + mx0 / (ml0 || 1) * this.speed * dt, -8e3, 1e4);
-          this.z = clamp2(this.z + mz0 / (ml0 || 1) * this.speed * dt, -6200, 6200);
+          this.x = clamp2(this.x + mx0 / (ml0 || 1) * this.speed * dt, -16e3, 1e4);
+          this.z = clamp2(this.z + mz0 / (ml0 || 1) * this.speed * dt, -8e3, 32e3);
           g.profile.stats.distance = (g.profile.stats.distance || 0) + this.speed * dt;
         }
         const vyT = (input.jump ? 13 : 0) - (input.down ? 13 : 0);
@@ -39194,6 +39562,7 @@ void main() {
         this.onGround = this.y <= 0;
         this.moving = damp2(this.moving, moving0 ? 0.8 : 0, 10, dt);
         g.profile.energy = clamp2(g.profile.energy + 2 * dt, 0, 100);
+        if (this._shadowMesh) this._shadowMesh.visible = false;
         this.avatar?.animate(dt, this.moving, { speed: 0.35, sitting: false });
         if (this.avatar && this.mode === "first" && !g.cinematic) this.avatar.group.visible = false;
         else if (this.avatar) this.avatar.group.visible = true;
@@ -39270,7 +39639,8 @@ void main() {
           g.audio?.footstep(false, this.inside);
         }
       }
-      this.avatar?.animate(dt, this.moving, { speed: this.speed / WALK, sitting: false });
+      if (this.avatar) this.avatar.animate(dt, this.moving, { speed: this.speed / WALK, sitting: false });
+      if (this._shadowMesh) this._shadowMesh.visible = this.y < 1.5;
       if (this.avatar && this.mode === "first" && !g.cinematic) this.avatar.group.visible = false;
       else if (this.avatar) this.avatar.group.visible = true;
       this.syncGroup();
@@ -42382,7 +42752,7 @@ void main() {
         return;
       }
       let remaining = this._rideRemaining(r);
-      if (remaining <= 0.05) {
+      if (remaining <= 0.45) {
         const last = r.pts[r.pts.length - 1];
         v.x = last[0];
         v.z = last[1];
@@ -42588,7 +42958,7 @@ void main() {
           const r = g.applyAction({ type: "buy", shopId: "chai", itemId: "chai" });
           if (r.ok) this._toast(hi ? "\u0917\u0930\u092E \u091A\u093E\u092F \u092E\u093F\u0932 \u0917\u0908 \u2615" : "Hot chai in hand \u2615", "good");
         } };
-        if (key === "train") return { text: hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u091A\u0922\u093C\u094B \xB7 \u0938\u092B\u093C\u0930 \u20B960 (E \u0938\u0947 \u0909\u0924\u0930\u094B)" : "\u{1F686} Board the train \xB7 \u20B960 journey (E to alight)", fn: () => this.boardTrain() };
+        if (key === "train") return { text: hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u091A\u0922\u093C\u094B \xB7 \u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u0938\u0947 \u0905\u0902\u0926\u0930 \u092C\u0948\u0920\u094B (E \u0909\u0924\u0930\u0928\u093E)" : "\u{1F686} Board the train \xB7 sit inside from the platform (E to alight)", fn: () => this.boardGayaTrain() };
       } else if (kind === "police") {
         if (key === "fir") return {
           text: j.wanted > 0 && !j.inJail ? hi ? "FIR / \u0906\u0924\u094D\u092E\u0938\u092E\u0930\u094D\u092A\u0923 \u0915\u0930\u094B (wanted \u2605" + j.wanted + ")" : "File FIR / Surrender (wanted \u2605" + j.wanted + ")" : hi ? "FIR \u0915\u093E\u0909\u0902\u0938\u093F\u0932 \xB7 \u0915\u0947\u0938 \u0915\u0940 \u0938\u094D\u0925\u093F\u0924\u093F" : "FIR counsel \xB7 case status",
@@ -42887,80 +43257,169 @@ void main() {
     // ------------------------------------------------------------------ train travel
     _trainCoachPose(tr, k) {
       const d0 = tr.s - tr.dir * k * (tr.gap || 16.4);
-      const d = (d0 % tr.len + tr.len) % tr.len;
+      const d = tr.linear ? clamp2(d0, 0, tr.len) : (d0 % tr.len + tr.len) % tr.len;
       const pt = pointAtDistance(tr.way.p, d);
       const h = pt.angle + (tr.dir < 0 ? Math.PI : 0);
       return { x: pt.x, z: pt.z, h, px: Math.cos(h), pz: -Math.sin(h) };
     }
-    boardTrain() {
-      const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === "hi";
-      if (this.trainRide || this.ride) return;
-      const trains = g.world?.street?.trains || [];
-      if (!trains.length) {
-        this._toast(hi ? "\u091F\u094D\u0930\u0947\u0928 \u0932\u093E\u0907\u0928 \u092A\u0930 \u0915\u094B\u0908 \u091F\u094D\u0930\u0947\u0928 \u0928\u0939\u0940\u0902" : "No train on the line right now", "bad");
-        return;
-      }
-      const r = g.applyAction({ type: "payFare", amount: 60 });
-      if (!r.ok) {
-        g.audio?.error();
-        this._toast(hi ? "\u091F\u093F\u0915\u091F \u0915\u0947 \u092A\u0948\u0938\u0947 \u0928\u0939\u0940\u0902 (\u20B960)" : "Not enough money for the ticket (\u20B960)", "bad", 3200);
-        return;
-      }
-      const S = { x: -1258, z: 1098 };
-      let best = null, bestD = Infinity, bestS = 0;
-      for (const tr of trains) {
-        for (let s = 0; s < tr.len; s += 25) {
-          const pt = pointAtDistance(tr.way.p, s);
-          const d = Math.hypot(pt.x - S.x, pt.z - S.z);
-          if (d < bestD) {
-            bestD = d;
-            best = tr;
-            bestS = s;
+    _gayaTrain() {
+      return this.game.world?.street?.gayaTrain || null;
+    }
+    trainInfo() {
+      const tr = this._gayaTrain();
+      if (!tr) return null;
+      const cruise = tr.cruise || 34;
+      const rows = tr.stops.map((st, i) => {
+        let eta = null, status = "";
+        const ahead = tr.dir > 0 ? st.s - tr.s : tr.s - st.s;
+        if (tr.stopped && i === tr.stopIdx) {
+          eta = 0;
+          status = "yahan hai";
+        } else if (ahead > 0) {
+          eta = (tr.dwell || 0) + ahead / cruise / (tr.speedMul || 1);
+          let idxWalk = tr.nextIdx, guard = 0;
+          while (idxWalk !== i && guard++ < 40) {
+            eta += 6;
+            idxWalk += tr.dir;
+            if (idxWalk < 0 || idxWalk >= tr.stops.length) break;
           }
+          status = i === tr.nextIdx ? "agla station" : "aa raha hai";
         }
+        return { name: st.name, code: st.code, km: st.km, etaSec: eta == null ? null : Math.max(0, Math.round(eta)), status };
+      });
+      return {
+        name: "63245 Patna\u2013Gaya MEMU",
+        speedKmh: Math.round((tr.speed || 0) * 3.6),
+        atStation: tr.stopped ? tr.atStation ? tr.atStation.name : null : null,
+        nextName: tr.stops[tr.nextIdx] ? tr.stops[tr.nextIdx].name : null,
+        dirToGaya: tr.dir > 0,
+        stations: rows
+      };
+    }
+    boardGayaTrain() {
+      const g = this.game, pl = this._pl, hi = g.lang === "hi";
+      const tr = this._gayaTrain();
+      if (this.trainRide || this.ride) return;
+      if (!tr) {
+        this._toast(hi ? "\u091F\u094D\u0930\u0947\u0928 \u0932\u093E\u0907\u0928 \u092A\u0930 \u0915\u094B\u0908 \u091F\u094D\u0930\u0947\u0928 \u0928\u0939\u0940\u0902" : "No train on the line", "bad");
+        return;
       }
-      if (!best) return;
-      best.s = bestS + best.dir * 2 * (best.gap || 16.4);
-      this.trainRide = { tr: best, k: 2, dist: 0, prevMode: pl.mode || "third" };
-      if (pl.inside) g.interior.exit();
+      if (!tr.stopped) {
+        const info = this.trainInfo();
+        this._toast((hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u0905\u092D\u0940 \u0938\u094D\u091F\u0947\u0936\u0928 \u092A\u0930 \u0928\u0939\u0940\u0902 \u0930\u0941\u0915\u0940 \u2014 \u0905\u0917\u0932\u093E \u0938\u094D\u091F\u0947\u0936\u0928: " : "\u{1F686} Train is not at a station right now \u2014 next: ") + (info?.nextName || ""), "bad", 4200);
+        return;
+      }
+      const pose = this._trainCoachPose(tr, 1);
+      const stn = tr.stops[tr.stopIdx];
+      const pf = { x: Math.cos(stn.angle), z: -Math.sin(stn.angle) };
+      const door = { x: pose.x + pf.x * 2.2, z: pose.z + pf.z * 2.2 };
+      if (pl.inside || Math.hypot(pl.x - door.x, pl.z - door.z) > 16) {
+        this._toast(hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u0915\u0947 \u0926\u0930\u0935\u093E\u091C\u093C\u0947 \u0915\u0947 \u092A\u093E\u0938 \u091C\u093E\u0913 (\u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u092A\u0930 E \u0926\u092C\u093E\u0913)" : "\u{1F686} Go to the coach door on the platform and press E", "bad", 3600);
+        return;
+      }
+      this.trainRide = { tr, k: 1, dist: 0, ticketPaid: false, tteDone: false, prevMode: pl.mode || "third", first: true, clickAcc: 0, t: 0 };
       pl.frozen = true;
       pl.sitting = false;
       pl.mode = "first";
       this._advanceTrainRide(0);
+      g.audio?.init();
+      g.audio?.startTrainRumble();
       g.audio?.bell();
-      g.playVoice?.("announce", 0.85);
-      this._toast(hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u091A\u0932 \u092A\u0921\u093C\u0940! \u0938\u092B\u093C\u0930 \u0915\u093E \u092E\u091C\u093C\u093E \u0932\u094B \u2014 \u0909\u0924\u0930\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F E \u0926\u092C\u093E\u0913" : "\u{1F686} Train rolling! Enjoy the ride \u2014 press E to get down", "good", 4600);
-      g.save();
+      this._toast(hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u092C\u0948\u0920 \u0917\u090F! \u0938\u0940\u091F \u092A\u0915\u0921\u093C\u094B \u2014 \u0905\u0902\u0926\u0930 \u0938\u0947 \u{1F3AB} \u091F\u093F\u0915\u091F \u0932\u094B \u20B960, TTE \u0906\u0928\u0947 \u0935\u093E\u0932\u093E \u0939\u0948! \u0909\u0924\u0930\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F E" : "\u{1F686} Aboard! Grab a seat \u2014 buy a \u{1F3AB} ticket for \u20B960 inside before the TTE comes! E to alight", "good", 5600);
+      g.speakText?.(hi ? "\u091F\u094D\u0930\u0947\u0928 \u091A\u0932 \u092A\u0921\u093C\u0940 \u0939\u0948\u0964 \u0915\u0943\u092A\u092F\u093E \u092C\u0948\u0920 \u091C\u093E\u090F\u0901\u0964" : "Train chal padi hai. Kripya baith jayein.");
     }
     _advanceTrainRide(dt) {
       const g = this.game, pl = this._pl;
       const ride = this.trainRide;
       if (!ride) return;
-      ride.dist += (ride.tr.speed || 10) * dt;
-      const pose = this._trainCoachPose(ride.tr, ride.k);
-      pl.x = pose.x + pose.px * 2.05;
-      pl.z = pose.z + pose.pz * 2.05;
-      pl.y = 0.32;
+      const tr = ride.tr;
+      tr.speedMul = g.input?.keys?.ShiftLeft || g.input?.keys?.ShiftRight ? 3 : 1;
+      const pose = this._trainCoachPose(tr, ride.k);
+      const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+      pl.x = pose.x - pose.px * 0.95 + fx * 1.55;
+      pl.z = pose.z - pose.pz * 0.95 + fz * 1.55;
+      pl.y = 0.45;
       pl.heading = pose.h;
-      pl.camYaw = pose.h;
+      if (ride.first) {
+        pl.camYaw = pose.h;
+        pl.camPitch = 0.04;
+        ride.first = false;
+      }
       pl.vy = 0;
-      if (ride.dist > 720) {
-        this._toast(g.lang === "hi" ? "\u{1F689} \u0905\u0917\u0932\u093E \u0938\u094D\u091F\u0947\u0936\u0928 \u0906 \u0917\u092F\u093E \u2014 \u0909\u0924\u0930 \u091C\u093E\u0913!" : "\u{1F689} Next station \u2014 time to alight!", "gold", 4200);
-        this.alightTrain();
+      ride.dist += (tr.speed || 0) * dt;
+      ride.t += dt;
+      ride.clickAcc += (tr.speed || 0) * dt;
+      if (ride.clickAcc > 25) {
+        ride.clickAcc -= 25;
+        g.audio?.trainClick(Math.min(1, (tr.speed || 0) / 34));
+      }
+      if (ride.t > 0.25) {
+        ride.t = 0;
+        g.audio?.setTrainSpeed((tr.speed || 0) / (34 * (tr.speedMul || 1)));
+      }
+      if (!ride.tteDone && ride.dist > 260) {
+        ride.tteDone = true;
+        this._tteCheck();
       }
     }
+    _tteCheck() {
+      const g = this.game, p = g.profile, hi = g.lang === "hi", ride = this.trainRide;
+      if (!ride) return;
+      g.speakText?.("Ticket please! Ticket dikhaiye!");
+      g.audio?.bell();
+      if (ride.ticketPaid) {
+        this._toast(hi ? "\u{1F3AB} TTE: \u091F\u093F\u0915\u091F \u0926\u0947\u0916 \u0932\u093F\u092F\u093E \u2014 \u0938\u092C \u0920\u0940\u0915 \u0939\u0948, \u0936\u0941\u092D \u092F\u093E\u0924\u094D\u0930\u093E!" : "\u{1F3AB} TTE: Ticket checked \u2014 all good, shubh yatra!", "good", 4200);
+      } else {
+        const fine = Math.min(200, Math.max(0, p.cash || 0));
+        p.cash = (p.cash || 0) - fine;
+        this._toast((hi ? "\u{1F3AB} TTE: \u092C\u093F\u0928\u093E \u091F\u093F\u0915\u091F! \u20B9" : "\u{1F3AB} TTE: No ticket! \u20B9") + fine + (hi ? " \u091C\u0941\u0930\u094D\u092E\u093E\u0928\u093E \u0932\u0917\u093E \u2014 \u0905\u0902\u0926\u0930 \u0938\u0947 \u091F\u093F\u0915\u091F \u0932\u0947 \u0932\u094B!" : " fine \u2014 buy a ticket inside!"), "bad", 5200);
+        g.audio?.error();
+        g.save();
+      }
+    }
+    buyTrainTicket() {
+      const g = this.game, hi = g.lang === "hi";
+      if (!this.trainRide) return;
+      const r = g.applyAction({ type: "payFare", amount: 60 });
+      if (!r.ok) {
+        g.audio?.error();
+        this._toast(hi ? "\u092A\u0948\u0938\u0947 \u0928\u0939\u0940\u0902 \u0939\u0948\u0902 \u091F\u093F\u0915\u091F \u0915\u0947 \u0932\u093F\u090F (\u20B960)" : "Not enough money for the ticket (\u20B960)", "bad", 3200);
+        return;
+      }
+      this.trainRide.ticketPaid = true;
+      g.audio?.cash();
+      this._toast(hi ? "\u{1F3AB} \u091F\u093F\u0915\u091F \u092E\u093F\u0932 \u0917\u092F\u093E \u2014 TTE \u0938\u0947 \u092C\u091A\u0947 \u0930\u0939\u094B\u0917\u0947!" : "\u{1F3AB} Ticket bought \u2014 the TTE will leave you alone!", "good", 3600);
+      g.save();
+    }
     alightTrain() {
-      const g = this.game, pl = this._pl;
+      const g = this.game, pl = this._pl, hi = g.lang === "hi";
       const ride = this.trainRide;
       if (!ride) return;
       const pose = this._trainCoachPose(ride.tr, ride.k);
+      const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
       pl.frozen = false;
-      pl.y = 0;
-      pl.teleport(pose.x + pose.px * 3.1, pose.z + pose.pz * 3.1, Math.atan2(pose.px, pose.pz));
+      pl.teleport(pose.x - pose.px * 3.6 + fx * 1.55, pose.z - pose.pz * 3.6 + fz * 1.55, Math.atan2(-pose.px, -pose.pz));
       pl.camYaw = pl.heading;
       if (ride.prevMode) pl.mode = ride.prevMode;
+      g.audio?.stopTrainRumble();
       this.trainRide = null;
-      this._toast(g.lang === "hi" ? "\u0909\u0924\u0930 \u0917\u090F \u2014 \u0936\u0941\u092D \u092F\u093E\u0924\u094D\u0930\u093E! \u{1F686}" : "Alighted \u2014 shubh yatra! \u{1F686}", "good", 3e3);
+      this._toast(hi ? "\u0909\u0924\u0930 \u0917\u090F \u2014 \u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u092A\u0930 \u0939\u094B \u{1F686}" : "Alighted \u2014 welcome to the platform \u{1F686}", "good", 3e3);
+    }
+    _drainTrainEvents() {
+      const g = this.game, hi = g.lang === "hi";
+      const tr = this._gayaTrain();
+      if (!tr || !tr.events.length) return;
+      for (const ev of tr.events.splice(0)) {
+        if (ev.type === "arrive") {
+          this._toast("\u{1F689} " + ev.name + (hi ? " \u0906 \u0917\u092F\u093E!" : " \u2014 train arrived!"), this.trainRide ? "gold" : "", 4200);
+          if (this.trainRide) {
+            g.speakText?.(ev.name + " station aa gaya hai");
+            g.audio?.bell();
+          }
+        } else if (ev.type === "depart") {
+          if (this.trainRide) g.audio?.trainHorn(false);
+        }
+      }
     }
     // ------------------------------------------------------------------ chasing police (wanted level)
     _despawnCop() {
@@ -43110,6 +43569,13 @@ void main() {
       if (this.ride) this._advanceRide(Math.min(dt, 0.1));
       if (this.trainRide) this._advanceTrainRide(Math.min(dt, 0.1));
       this._updateCop(Math.min(dt, 0.1));
+      this._drainTrainEvents();
+      {
+        const tr = this._gayaTrain();
+        if (!this.trainRide && tr && tr.stopped && tr.stopIdx === 0 && Math.hypot(pl.x - tr.stops[0].x, pl.z - tr.stops[0].z) < 45) {
+          tr.dwell = Math.max(tr.dwell, 3);
+        }
+      }
       this._ensureParents();
       if (this._maa) this._maa.animate(dt, 0, {});
       if (this._papa) this._papa.animate(dt, 0, {});
@@ -43155,17 +43621,31 @@ void main() {
       const out = [];
       if (!p) return out;
       if (this.trainRide) {
+        const trR = this.trainRide.tr;
         out.push({
           kind: "life",
           id: "train_alight",
           x: pl.x,
           z: pl.z,
-          radius: 3.2,
+          radius: 3.4,
           prio: 2.2,
-          label: hi ? "\u{1F686} \u0909\u0924\u0930\u094B \xB7 E \u2014 Train se utro" : "\u{1F686} Get down \xB7 E \u2014 alight here",
-          sub: hi ? "\u091F\u094D\u0930\u0948\u0915 \u0915\u093F\u0928\u093E\u0930\u0947 \u0909\u0924\u0930\u094B\u0917\u0947" : "Step down by the tracks",
+          label: trR.stopped ? "\u{1F686} \u0909\u0924\u0930\u094B \xB7 E \u2014 " + (trR.atStation ? trR.atStation.name : "Station") + " (E)" : hi ? "\u{1F686} \u0909\u0924\u0930\u094B \xB7 E \u2014 \u091A\u0932\u0924\u0940 \u091F\u094D\u0930\u0947\u0928 \u0938\u0947 \u092E\u0924 \u0909\u0924\u0930\u094B, \u0938\u094D\u091F\u0947\u0936\u0928 \u092A\u0930 \u0909\u0924\u0930\u094B!" : "\u{1F686} Get down \xB7 E \u2014 wait for a station!",
+          sub: hi ? "\u091F\u094D\u0930\u0948\u0915 \u0915\u093F\u0928\u093E\u0930\u0947 / \u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u092A\u0930 \u0909\u0924\u0930\u094B\u0917\u0947" : "Step down by the tracks / platform",
           action: () => this.alightTrain()
         });
+        if (!this.trainRide.ticketPaid) {
+          out.push({
+            kind: "life",
+            id: "train_ticket",
+            x: pl.x,
+            z: pl.z,
+            radius: 3.4,
+            prio: 2.35,
+            label: hi ? "\u{1F3AB} \u091F\u093F\u0915\u091F \u0932\u094B \u20B960 \u2014 TTE \u0906\u0928\u0947 \u0935\u093E\u0932\u093E \u0939\u0948!" : "\u{1F3AB} Buy ticket \u20B960 \u2014 TTE is coming!",
+            sub: hi ? "\u092C\u093F\u0928\u093E \u091F\u093F\u0915\u091F \u20B9200 \u091C\u0941\u0930\u094D\u092E\u093E\u0928\u093E \u0932\u0917\u0947\u0917\u093E" : "No ticket = \u20B9200 fine",
+            action: () => this.buyTrainTicket()
+          });
+        }
         return out;
       }
       if (pl.inside || g.vehicleSys.driving || this.ride) return out;
@@ -43220,16 +43700,40 @@ void main() {
       });
       tr("fitness", this.training.fitness, hi ? "\u{1F3C3} \u092E\u0948\u0926\u093E\u0928 \u092B\u093F\u091F\u0928\u0947\u0938 \u0921\u094D\u0930\u093F\u0932 (\u092E\u0941\u092B\u093C\u094D\u0924)" : "\u{1F3C3} Maidan fitness drill (free)");
       tr("combat", this.training.combat, hi ? "\u{1F94A} \u0905\u0916\u093E\u0921\u093C\u093E \u0926\u0902\u0917\u0932 \xB7 \u0932\u0921\u093C\u093E\u0908 \u0905\u092D\u094D\u092F\u093E\u0938 \u20B9100" : "\u{1F94A} Akhara sparring \xB7 combat practice \u20B9100");
+      {
+        const tr2 = this._gayaTrain();
+        if (tr2 && tr2.stopped) {
+          const pose = this._trainCoachPose(tr2, 1);
+          const stn = tr2.stops[tr2.stopIdx];
+          const pf = { x: Math.cos(stn.angle), z: -Math.sin(stn.angle) };
+          const door = { x: pose.x + pf.x * 2.2, z: pose.z + pf.z * 2.2 };
+          out.push({
+            kind: "life",
+            id: "train_board",
+            x: door.x,
+            z: door.z,
+            radius: 7,
+            prio: 1.8,
+            label: hi ? `\u{1F686} E \u2014 \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u091A\u0922\u093C\u094B \xB7 ${stn.name}` : `\u{1F686} E \u2014 Board the train \xB7 ${stn.name}`,
+            sub: hi ? "\u0905\u0902\u0926\u0930 \u092C\u0948\u0920\u094B \xB7 \u091F\u093F\u0915\u091F \u0905\u0902\u0926\u0930 \u20B960 \xB7 E \u0909\u0924\u0930\u0928\u093E" : "Sit inside \xB7 ticket \u20B960 inside \xB7 E to alight",
+            action: () => this.boardGayaTrain()
+          });
+        }
+      }
       out.push({
         kind: "life",
-        id: "train_board",
+        id: "train_board_info",
         x: -1254,
         z: 1097,
         radius: 9,
-        prio: 1.65,
-        label: hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u0938\u092B\u093C\u0930 \u0915\u0930\u094B \xB7 \u20B960" : "\u{1F686} Ride the train \xB7 \u20B960",
-        sub: hi ? "\u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u0938\u0947 \u091A\u0922\u093C\u094B \xB7 E \u0938\u0947 \u0909\u0924\u0930\u094B" : "Board from the platform \xB7 E to alight",
-        action: () => this.boardTrain()
+        prio: 1.5,
+        label: hi ? "\u{1F686} \u092A\u091F\u0928\u093E\u2013\u0917\u092F\u093E \u091F\u094D\u0930\u0947\u0928 \xB7 E \u091A\u0922\u093C\u094B / M \u091F\u093E\u0907\u092E-\u091F\u0947\u092C\u0932" : "\u{1F686} Patna\u2013Gaya train \xB7 E to board / M timetable",
+        sub: hi ? "19 \u0938\u094D\u091F\u0947\u0936\u0928 \xB7 \u0917\u092F\u093E \u0924\u0915" : "19 stations \xB7 all the way to Gaya",
+        action: () => {
+          const tr2 = this._gayaTrain();
+          if (tr2 && tr2.stopped) this.boardGayaTrain();
+          else g.ui.openPhone("map");
+        }
       });
       return out;
     }
@@ -43805,6 +44309,90 @@ void main() {
         mk2(392, "square", 0.42, 0.075);
         mk2(494, "square", 0.42, 0.06);
       }
+    }
+    // ---- train sounds: two-tone horn, rail-joint clickety-clack, rolling rumble loop ----
+    trainHorn(long = true) {
+      if (!this.ready) return;
+      const blast = (when, dur) => {
+        for (const [f, g0] of [[311, 0.16], [370, 0.13], [466, 0.05]]) {
+          const ctx = this.ctx, t2 = ctx.currentTime + when;
+          const o = ctx.createOscillator();
+          o.type = "sawtooth";
+          o.frequency.value = f;
+          const flt = ctx.createBiquadFilter();
+          flt.type = "lowpass";
+          flt.frequency.value = f * 3.2;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(1e-4, t2);
+          g.gain.exponentialRampToValueAtTime(g0, t2 + 0.06);
+          g.gain.setValueAtTime(g0, t2 + dur - 0.08);
+          g.gain.exponentialRampToValueAtTime(1e-4, t2 + dur);
+          o.connect(flt);
+          flt.connect(g);
+          g.connect(this.master);
+          o.start(t2);
+          o.stop(t2 + dur + 0.05);
+        }
+      };
+      if (long) {
+        blast(0, 0.85);
+        blast(1.05, 1.25);
+      } else {
+        blast(0, 0.4);
+        blast(0.55, 0.55);
+      }
+    }
+    trainClick(speedN = 0.7) {
+      if (!this.ready) return;
+      const g0 = 0.1 + speedN * 0.14;
+      this._noiseBurst(0.05, 1500, 1.2, g0, "bandpass");
+      setTimeout(() => {
+        if (this.ready) this._noiseBurst(0.05, 1250, 1.2, g0 * 0.85, "bandpass");
+      }, 95);
+    }
+    startTrainRumble() {
+      if (!this.ready || this._rumbleSrc) return;
+      const ctx = this.ctx;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      src.playbackRate.value = 0.5;
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = 190;
+      f.Q.value = 0.6;
+      const g = ctx.createGain();
+      g.gain.value = 1e-4;
+      src.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      src.start();
+      this._rumbleSrc = src;
+      this._rumbleGain = g;
+      this._rumbleFilter = f;
+    }
+    setTrainSpeed(speedN) {
+      if (!this.ready || !this._rumbleGain) return;
+      const t2 = this.ctx.currentTime;
+      this._rumbleGain.gain.setTargetAtTime(0.03 + Math.min(1, Math.abs(speedN)) * 0.2, t2, 0.25);
+      this._rumbleFilter.frequency.setTargetAtTime(150 + Math.abs(speedN) * 260, t2, 0.3);
+      if (this._rumbleSrc) this._rumbleSrc.playbackRate.setTargetAtTime(0.45 + Math.abs(speedN) * 0.75, t2, 0.3);
+    }
+    stopTrainRumble() {
+      if (!this._rumbleSrc) return;
+      try {
+        const src = this._rumbleSrc, g = this._rumbleGain;
+        g.gain.setTargetAtTime(1e-4, this.ctx.currentTime, 0.18);
+        setTimeout(() => {
+          try {
+            src.stop();
+          } catch {
+          }
+        }, 800);
+      } catch {
+      }
+      this._rumbleSrc = null;
+      this._rumbleGain = null;
     }
     crash(intensity = 0.6) {
       if (!this.ready) return;
@@ -45488,6 +46076,16 @@ void main() {
       html += `<div class="item-row" style="padding:7px 9px"><div class="ico" style="width:30px;height:30px;font-size:15px">${seen ? "\u2B50" : "\u{1F4CD}"}</div><div class="grow"><div class="nm" style="font-size:13px">${esc(L(lm.name))}</div><div class="sub">${fmtDist(d)}</div></div><button class="btn tiny" data-act="pin-landmark" data-id="${lm.id}">\u{1F4CD} ${tx2("pin")}</button></div>`;
     }
     if (g.guide) html += `<div style="margin-top:10px"><button class="btn small block danger" data-act="guide-clear">\u2715 ${g.lang === "hi" ? "\u0930\u093E\u0938\u094D\u0924\u093E \u0939\u091F\u093E\u0913" : "Clear waypoint"} \u2014 ${esc(g.guide.name)}</button></div>`;
+    const ti = g.life && g.life.trainInfo ? g.life.trainInfo() : null;
+    if (ti) {
+      const hi = g.lang === "hi";
+      html += `<div class="sec-title" style="margin-top:14px">\u{1F686} ${esc(ti.name)} <small>${ti.atStation ? (hi ? "\u0905\u092D\u0940 \u0916\u0921\u093C\u0940 \u0939\u0948: " : "Now at: ") + esc(ti.atStation) : (hi ? "\u0905\u0917\u0932\u093E: " : "Next: ") + esc(ti.nextName || "") + " \xB7 " + ti.speedKmh + " km/h"}</small></div>`;
+      for (const st of ti.stations) {
+        const etaTxt = st.etaSec == null ? "\u2014" : st.etaSec === 0 ? hi ? "\u{1F4CD} \u092F\u0939\u093E\u0901 \u0939\u0948" : "\u{1F4CD} here" : st.etaSec < 60 ? `~${st.etaSec}s` : `~${Math.round(st.etaSec / 60)} ${hi ? "\u092E\u093F\u0928\u091F" : "min"}`;
+        html += `<div class="item-row" style="padding:4px 9px"><div class="grow"><div class="nm" style="font-size:12.5px">${esc(st.name)} <span class="pill">${esc(st.code)}</span>${st.status === "agla station" ? ' <span class="pill gold">NEXT</span>' : ""}</div><div class="sub">${st.km} km \xB7 ${esc(st.status || "")}</div></div><span class="pill">${etaTxt}</span></div>`;
+      }
+      html += `<div class="notice" style="margin-top:8px">${hi ? "Shift \u0926\u092C\u093E\u0915\u0930 \u091F\u094D\u0930\u0947\u0928 \u0924\u0947\u091C\u093C (\xD73) \u091A\u0932\u093E\u0913\u0964 \u091F\u093F\u0915\u091F \u091F\u094D\u0930\u0947\u0928 \u0915\u0947 \u0905\u0902\u0926\u0930 \u20B960 \u2014 TTE \u091C\u093E\u0901\u091A \u0915\u0930\u0947\u0917\u093E!" : "Hold Shift to speed the train up (\xD73). Ticket \u20B960 inside \u2014 the TTE will check!"}</div>`;
+    }
     return html;
   }
   function coopBody(g) {
@@ -47468,9 +48066,12 @@ void main() {
     }
     _speakLine(name) {
       const text = VOICE_LINES[name];
+      if (text) this.speakText(text, name);
+    }
+    speakText(text, tag = "") {
       if (!text || !("speechSynthesis" in window)) return;
       try {
-        window.__voiceFallback = name;
+        window.__voiceFallback = tag || text;
         const u = new SpeechSynthesisUtterance(text);
         u.lang = "hi-IN";
         u.rate = 1;

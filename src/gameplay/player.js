@@ -51,6 +51,8 @@ export class Player {
     const spec = lookFromProfile(this.game.profile);
     // reflect purchased clothing? (cosmetic: wearing a bought kurta just changes outfit colour already customisable)
     this.avatar = buildHumanoid(spec);
+    this._shadowMesh = null;
+    this.avatar.group.traverse((o) => { if (o.userData && o.userData.isShadow) this._shadowMesh = o; });
     this.group.add(this.avatar.group);
   }
 
@@ -119,12 +121,12 @@ export class Player {
       const mx0 = fx0 * iz + rx0 * ix, mz0 = fz0 * iz + rz0 * ix;
       const ml0 = Math.hypot(mx0, mz0);
       const moving0 = ml0 > 0.01;
-      const spd = input.shift ? 44 : 17;
+      const spd = input.shift ? 92 : 27; // Purav Mode: fast enough to cross the whole Patna–Gaya corridor
       this.speed = damp(this.speed, moving0 ? spd : 0, 5, dt);
       if (moving0) {
         this.heading = dampAngle(this.heading, Math.atan2(mx0, mz0), 10, dt);
-        this.x = clamp(this.x + (mx0 / (ml0 || 1)) * this.speed * dt, -8000, 10000);
-        this.z = clamp(this.z + (mz0 / (ml0 || 1)) * this.speed * dt, -6200, 6200);
+        this.x = clamp(this.x + (mx0 / (ml0 || 1)) * this.speed * dt, -16000, 10000);
+        this.z = clamp(this.z + (mz0 / (ml0 || 1)) * this.speed * dt, -8000, 32000); // Purav Mode can fly the whole Patna–Gaya corridor
         g.profile.stats.distance = (g.profile.stats.distance || 0) + this.speed * dt;
       }
       const vyT = (input.jump ? 13 : 0) - (input.down ? 13 : 0);
@@ -133,6 +135,7 @@ export class Player {
       this.vy = 0; this.onGround = this.y <= 0;
       this.moving = damp(this.moving, moving0 ? 0.8 : 0, 10, dt);
       g.profile.energy = clamp(g.profile.energy + 2 * dt, 0, 100);
+      if (this._shadowMesh) this._shadowMesh.visible = false; // no floating disc while flying
       this.avatar?.animate(dt, this.moving, { speed: 0.35, sitting: false });
       if (this.avatar && this.mode === 'first' && !g.cinematic) this.avatar.group.visible = false;
       else if (this.avatar) this.avatar.group.visible = true;
@@ -194,7 +197,8 @@ export class Player {
       this.y += this.vy * dt;
       if (this.y <= 0) { this.y = 0; this.vy = 0; this.onGround = true; g.audio?.footstep(false, this.inside); }
     }
-    this.avatar?.animate(dt, this.moving, { speed: this.speed / WALK, sitting: false });
+    if (this.avatar) this.avatar.animate(dt, this.moving, { speed: this.speed / WALK, sitting: false });
+    if (this._shadowMesh) this._shadowMesh.visible = this.y < 1.5;
     if (this.avatar && this.mode === 'first' && !g.cinematic) this.avatar.group.visible = false;
     else if (this.avatar) this.avatar.group.visible = true;
     this.syncGroup();

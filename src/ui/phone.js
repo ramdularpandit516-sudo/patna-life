@@ -206,6 +206,17 @@ export function mapPage(g) {
     html += `<div class="item-row" style="padding:7px 9px"><div class="ico" style="width:30px;height:30px;font-size:15px">${seen ? '⭐' : '📍'}</div><div class="grow"><div class="nm" style="font-size:13px">${esc(L(lm.name))}</div><div class="sub">${fmtDist(d)}</div></div><button class="btn tiny" data-act="pin-landmark" data-id="${lm.id}">📍 ${tx('pin')}</button></div>`;
   }
   if (g.guide) html += `<div style="margin-top:10px"><button class="btn small block danger" data-act="guide-clear">✕ ${g.lang === 'hi' ? 'रास्ता हटाओ' : 'Clear waypoint'} — ${esc(g.guide.name)}</button></div>`;
+  // live Patna–Gaya train time-table (mobile se train kab aayegi)
+  const ti = g.life && g.life.trainInfo ? g.life.trainInfo() : null;
+  if (ti) {
+    const hi = g.lang === 'hi';
+    html += `<div class="sec-title" style="margin-top:14px">🚆 ${esc(ti.name)} <small>${ti.atStation ? (hi ? 'अभी खड़ी है: ' : 'Now at: ') + esc(ti.atStation) : (hi ? 'अगला: ' : 'Next: ') + esc(ti.nextName || '') + ' · ' + ti.speedKmh + ' km/h'}</small></div>`;
+    for (const st of ti.stations) {
+      const etaTxt = st.etaSec == null ? '—' : st.etaSec === 0 ? (hi ? '📍 यहाँ है' : '📍 here') : st.etaSec < 60 ? `~${st.etaSec}s` : `~${Math.round(st.etaSec / 60)} ${hi ? 'मिनट' : 'min'}`;
+      html += `<div class="item-row" style="padding:4px 9px"><div class="grow"><div class="nm" style="font-size:12.5px">${esc(st.name)} <span class="pill">${esc(st.code)}</span>${st.status === 'agla station' ? ' <span class="pill gold">NEXT</span>' : ''}</div><div class="sub">${st.km} km · ${esc(st.status || '')}</div></div><span class="pill">${etaTxt}</span></div>`;
+    }
+    html += `<div class="notice" style="margin-top:8px">${hi ? 'Shift दबाकर ट्रेन तेज़ (×3) चलाओ। टिकट ट्रेन के अंदर ₹60 — TTE जाँच करेगा!' : 'Hold Shift to speed the train up (×3). Ticket ₹60 inside — the TTE will check!'}</div>`;
+  }
   return html;
 }
 

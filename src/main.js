@@ -661,9 +661,13 @@ class Game {
 
   _speakLine(name) {
     const text = VOICE_LINES[name];
+    if (text) this.speakText(text, name);
+  }
+
+  speakText(text, tag = '') {
     if (!text || !('speechSynthesis' in window)) return;
     try {
-      window.__voiceFallback = name;
+      window.__voiceFallback = tag || text;
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'hi-IN'; u.rate = 1.0; u.pitch = 1.0;
       const v = window.speechSynthesis.getVoices().find((x) => /hindi|hi[-_]/i.test(x.lang || '') || /hindi/i.test(x.name || ''));

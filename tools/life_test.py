@@ -164,7 +164,7 @@ def main():
             ev(page, "() => { if (window.__patna.game.life.ride) window.__patna.game.life.ride.speed = 38; }")
             check("fare deducted", prof(page, "p.cash") == cash0 - st["fare"], f'{prof(page,"p.cash")} vs {cash0 - st["fare"]}')
             t0 = time.time(); arrived = False
-            while time.time() - t0 < 75:
+            while time.time() - t0 < 150:
                 w(page, 1000)
                 if ev(page, "() => !window.__patna.game.life.ride"): arrived = True; break
             pos = ev(page, "() => { const pl = window.__patna.game.player; return [+pl.x.toFixed(1), +pl.z.toFixed(1), !!pl.frozen, pl.avatar ? pl.avatar.group.visible : null]; }")

@@ -4,8 +4,10 @@
 import * as THREE from 'three';
 import { pointAtDistance } from './geo.js';
 import { HERO_ZONES } from './heroes.js';
-import { makeGlowTexture } from './signs.js';
+import { makeGlowTexture, makeSignTexture } from './signs.js';
 import { addChunked } from './chunks.js';
+import { makeGroundTexture } from './textures.js';
+import { LANDMARKS } from '../core/content.js';
 
 // Places where gameplay actors live (shops, job spots, property doors, parked quest vehicles):
 // street props keep a small clear radius around these so nothing ever buries an interactable.
@@ -1149,6 +1151,280 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
   }
 
   // ---- build plain + sign meshes ---------------------------------------------------------------
+  // ---- Patna–Gaya rail corridor: real station sequence south from Patna Jn (game-compressed 92 km -> 27.6 km) ----
+  let gayaTrain = null;
+  {
+    const GAYA_STATIONS = [
+      { name: 'Patna Junction', hi: 'पटना जंक्शन', code: 'PNBE', km: 0 },
+      { name: 'Parsa Bazar', hi: 'पारसा बाज़ार', code: 'PRBZ', km: 6 },
+      { name: 'Ramgovindsingh Mahuli', hi: 'रामगोविंदसिंह महुली', code: 'RSMN', km: 10 },
+      { name: 'Punpun Ghat', hi: 'पुनपुन घाट', code: 'PNUG', km: 12 },
+      { name: 'Punpun', hi: 'पुनपुन', code: 'PPN', km: 13 },
+      { name: 'Jatdumri', hi: 'जतदुमरी', code: 'JTDM', km: 15 },
+      { name: 'Pothahi', hi: 'पोठाही', code: 'PFT', km: 19 },
+      { name: 'Nadwan', hi: 'नदवान', code: 'NDW', km: 24 },
+      { name: 'Taregna', hi: 'तरेगना', code: 'TEA', km: 30 },
+      { name: 'Nadaul', hi: 'नदौल', code: 'NDU', km: 36 },
+      { name: 'Karona', hi: 'करोना', code: 'KRON', km: 40 },
+      { name: 'Jehanabad', hi: 'जहानाबाद', code: 'JHD', km: 45 },
+      { name: 'Jehanabad Court', hi: 'जहानाबाद कोर्ट', code: 'JHDC', km: 48 },
+      { name: 'Tehta', hi: 'तेहटा', code: 'THA', km: 58 },
+      { name: 'Makhdumpur Gaya', hi: 'मखदुमपुर गया', code: 'MDE', km: 62 },
+      { name: 'Bela', hi: 'बेला', code: 'BELA', km: 73 },
+      { name: 'Ore', hi: 'ओरे', code: 'ORE', km: 79 },
+      { name: 'Chakand', hi: 'चकंद', code: 'CKH', km: 83 },
+      { name: 'Gaya Junction', hi: 'गया जंक्शन', code: 'GAYA', km: 92 },
+    ];
+    const GSCALE = 300; // game metres per real km
+    const pathPts = [];
+    const NSEG = 72, GLEN = 92 * GSCALE;
+    for (let i = 0; i <= NSEG; i++) {
+      const t = i / NSEG;
+      const z = 1092 + t * GLEN;
+      const x = -1266 - 4200 * t + Math.sin(t * Math.PI * 3.1) * 330 * Math.sin(Math.PI * t);
+      pathPts.push([x, z]);
+    }
+    const gayaWay = { p: pathPts.flat() };
+    let pathLen = 0;
+    for (let i = 1; i < pathPts.length; i++) pathLen += Math.hypot(pathPts[i][0] - pathPts[i - 1][0], pathPts[i][1] - pathPts[i - 1][1]);
+    const C3 = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+    const rep4 = (c) => [...c, ...c, ...c, ...c];
+    const strip = (pts, width, y, colorHex, offset = 0) => {
+      const cc = rep4(C3(colorHex));
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
+        const nx = dz / L, nz = -dx / L, hw = width / 2;
+        const ox = nx * offset, oz = nz * offset;
+        plain.quad(
+          [ax - nx * hw + ox, y, az - nz * hw + oz], [ax + nx * hw + ox, y, az + nz * hw + oz],
+          [bx + nx * hw + ox, y, bz + nz * hw + oz], [bx - nx * hw + ox, y, bz - nz * hw + oz],
+          [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], cc);
+      }
+    };
+    const samplePath = (step) => {
+      const pts = [];
+      for (let d = 0; d <= pathLen; d += step) { const pt = pointAtDistance(gayaWay.p, d); pts.push([pt.x, pt.z]); }
+      const last = pathPts[pathPts.length - 1]; pts.push([...last]);
+      return pts;
+    };
+    // farmland fields either side of the line (aerial patchwork from the train window)
+    {
+      const fieldCols = ['#7fae56', '#97b95f', '#b5a26b', '#6f9c4c', '#c2ab72', '#85a854', '#a8a05e'];
+      const pts = samplePath(230);
+      for (let i = 1; i < pts.length; i++) {
+        const cc = rep4(C3(fieldCols[Math.floor(R() * fieldCols.length)]));
+        const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
+        const nx = dz / L, nz = -dx / L, W2 = 460;
+        plain.quad([ax - nx * W2, -0.03, az - nz * W2], [ax + nx * W2, -0.03, az + nz * W2], [bx + nx * W2, -0.03, bz + nz * W2], [bx - nx * W2, -0.03, bz - nz * W2], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], cc);
+      }
+    }
+    // base ground only beyond the main city plane (z>6000) so Patna never pays its fill cost
+    {
+      const gt = makeGroundTexture(); gt.repeat.set(14000 / 40, 23000 / 40);
+      const gm = new THREE.Mesh(new THREE.PlaneGeometry(14000, 23000), new THREE.MeshLambertMaterial({ map: gt, color: 0xd8d2c0 }));
+      gm.rotation.x = -Math.PI / 2; gm.position.set(-3600, -0.09, 17500);
+      group.add(gm);
+    }
+    const ballastPts = samplePath(120);
+    strip(ballastPts, 4.9, 0.05, '#776e60');                 // ballast bed
+    strip(ballastPts, 0.17, 0.15, '#c9ced4', 0.75);          // rails (bright steel)
+    strip(ballastPts, 0.17, 0.15, '#c9ced4', -0.75);
+    { // sleepers every 3 m
+      const cc = rep4(C3('#4a3b2c'));
+      for (let d = 0; d < pathLen; d += 3) {
+        const pt = pointAtDistance(gayaWay.p, d);
+        const pt2 = pointAtDistance(gayaWay.p, Math.min(pathLen, d + 0.55));
+        const fx = Math.sin(pt.angle), fz = Math.cos(pt.angle);
+        const px2 = fz, pz2 = -fx; // perpendicular
+        const C = (P, along, side) => [P.x + fx * along + px2 * side, 0.09, P.z + fz * along + pz2 * side];
+        plain.quad(C(pt, -0.27, -1.25), C(pt, -0.27, 1.25), C(pt2, 0.27, 1.25), C(pt2, 0.27, -1.25),
+          [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], cc);
+      }
+    }
+    // trees + village houses sprinkled along the line
+    const greensC = ['#437c3a', '#4c8a3f', '#356b34', '#598f43'];
+    for (let d = 200; d < pathLen; d += 90 + R() * 130) {
+      const pt = pointAtDistance(gayaWay.p, d);
+      const side = R() < 0.5 ? -1 : 1, off = 14 + R() * 80;
+      const px = Math.cos(pt.angle) * side, pz = -Math.sin(pt.angle) * side;
+      const x = pt.x + px * off, z = pt.z + pz * off;
+      if (geo.nearRoad(x, z, 3) && d < 6000) continue;
+      plain.box(x, 1.2, z, 0.3, 2.4, 0.3, 0, '#6b523a', { noBottom: true });
+      plain.box(x, 3.1, z, 3.4 + R() * 1.6, 2.3, 3.4 + R() * 1.6, R() * 3, greensC[Math.floor(R() * 4)], { top: 1.08 });
+      plain.box(x + 1.2, 2.5, z + 0.6, 2.2, 1.6, 2.2, R() * 3, greensC[Math.floor(R() * 4)], { top: 1.05 });
+    }
+    const houseCols = ['#e3d5bb', '#d9c6ab', '#c97b9a', '#7fb3a8', '#e8b64c', '#d97b57', '#cfd6d2'];
+    const roofCols = ['#8a4a34', '#6e3a2a', '#7a5a44', '#5d4a3a'];
+    const village = (cx, cz, n) => {
+      for (let i = 0; i < n; i++) {
+        const a = R() * 6.28, rr = 55 + R() * 110;
+        const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+        const yaw = R() * 6.28, w = 5 + R() * 4, dep = 4 + R() * 3, h = 2.8 + R() * 1.6;
+        plain.box(x, h / 2, z, w, h, dep, yaw, houseCols[Math.floor(R() * houseCols.length)], { top: 1.03, noBottom: true });
+        plain.box(x, h + 0.18, z, w + 0.5, 0.35, dep + 0.5, yaw, roofCols[Math.floor(R() * roofCols.length)], { top: 1.06 });
+        geo.addBlocker(x, z, Math.max(w, dep) * 0.42);
+      }
+    };
+    // ---- stations ----
+    const stops = [];
+    for (const st of GAYA_STATIONS) {
+      const s = (st.km / 92) * pathLen;
+      const pt = pointAtDistance(gayaWay.p, s);
+      stops.push({ name: st.name, hi: st.hi, code: st.code, km: st.km, s, x: pt.x, z: pt.z, angle: pt.angle });
+    }
+    // termini: stop the loco 70 m inside the line so the 4-coach rake fits on the corridor at both ends
+    stops[0].s = Math.min(stops[0].s + 70, pathLen - 70);
+    stops[stops.length - 1].s = Math.max(stops[stops.length - 1].s - 70, 70);
+    const signMatsG = new Map();
+    for (let si = 0; si < stops.length; si++) {
+      const st = stops[si];
+      const fx = Math.sin(st.angle), fz = Math.cos(st.angle);
+      const px = fz, pz = -fx; // platform side (+perp)
+      const platC = [st.x + px * 5.4, st.z + pz * 5.4];
+      plain.box(platC[0], 0.1, platC[1], 4.8, 0.24, 150, st.angle, '#a39d90', { top: 1.04 }); // platform slab (length along local z)
+      // shelter: pillars + blue tin roof
+      for (let d = -52; d <= 52; d += 16) {
+        plain.box(platC[0] + fx * d + px * 1.8, 1.5, platC[1] + fz * d + pz * 1.8, 0.24, 2.8, 0.24, st.angle, '#5d646b', { noBottom: true });
+      }
+      plain.box(platC[0], 3.0, platC[1], 5.6, 0.16, 118, st.angle, '#274f7c', { top: 1.06 });
+      plain.box(platC[0], 3.12, platC[1], 5.0, 0.1, 118, st.angle, '#3a6ea8', { top: 1.08 });
+      // benches + lamp posts
+      for (const d of [-34, 0, 34]) {
+        plain.box(platC[0] + fx * d + px * 1.2, 0.62, platC[1] + fz * d + pz * 1.2, 1.9, 0.12, 0.5, st.angle + Math.PI / 2, '#7a5a34');
+        plain.box(platC[0] + fx * d - px * 2.0, 2.3, platC[1] + fz * d - pz * 2.0, 0.13, 4.6, 0.13, st.angle, '#3d3a36', { noBottom: true });
+        plain.box(platC[0] + fx * d - px * 2.0, 4.65, platC[1] + fz * d - pz * 2.0, 0.55, 0.16, 0.3, st.angle, '#ffe2a8', { top: 1.15 });
+      }
+      // station building behind the platform
+      const bx2 = st.x + px * 13.5, bz2 = st.z + pz * 13.5;
+      plain.box(bx2, 2.3, bz2, 11, 4.6, 15, st.angle, '#d9cdb2', { top: 1.03, noBottom: true });
+      plain.box(bx2, 4.8, bz2, 12, 0.4, 16, st.angle, '#8a4a34', { top: 1.06 });
+      plain.box(bx2 - px * 5.6, 1.5, bz2 - pz * 5.6, 0.25, 3.0, 1.8, st.angle, '#33241a'); // door toward track
+      for (const d of [-4.2, 4.2]) plain.box(bx2 - px * 5.6 + fx * d, 2.7, bz2 - pz * 5.6 + fz * d, 0.22, 1.5, 1.6, st.angle, '#b7563a');
+      geo.addBlocker(bx2, bz2, 4.2);
+      geo.addBlocker(st.x + px * 5.4, st.z + pz * 5.4, 0.1); // (kept tiny: platform itself is walkable)
+      // name board: posts + double-sided printed plate facing the train
+      const nKey = st.code;
+      if (!signMatsG.has(nKey)) {
+        const tex = makeSignTexture([
+          { text: st.hi, hi: true, size: 1.15, color: '#ffffff' },
+          { text: st.name.toUpperCase() + ' · ' + st.code, size: 0.85, color: '#ffd166' },
+        ], { bg: '#123a5e', accent: '#f0b03c', gradient: ['#17456e', '#0d2c48'] });
+        signMatsG.set(nKey, new THREE.MeshLambertMaterial({ map: tex, emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.25 }));
+      }
+      const boardMat = signMatsG.get(nKey);
+      // front plate faces the track/train, back plate faces the platform — both readable
+      const boardF = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.8), boardMat);
+      boardF.position.set(platC[0] + px * 2.5, 3.3, platC[1] + pz * 2.5);
+      boardF.rotation.y = st.angle - Math.PI / 2;
+      group.add(boardF);
+      const boardB = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.8), boardMat);
+      boardB.position.set(platC[0] + px * 2.62, 3.3, platC[1] + pz * 2.62);
+      boardB.rotation.y = st.angle + Math.PI / 2;
+      group.add(boardB);
+      for (const d of [-4.6, 4.6]) {
+        plain.box(platC[0] + fx * d + px * 2.55, 1.55, platC[1] + fz * d + pz * 2.55, 0.16, 3.1, 0.16, st.angle, '#3d3a36', { noBottom: true });
+      }
+      village(bx2 - px * 26, bz2 - pz * 26, si === 0 ? 0 : 7);
+      if (['PPN', 'JHD', 'MDE', 'GAYA'].includes(st.code)) {
+        pushLandmarkGaya(st);
+      }
+    }
+    function pushLandmarkGaya(st) {
+      if (LANDMARKS.some((l) => l.id === 'stn_' + st.code)) return;
+      LANDMARKS.push({
+        id: 'stn_' + st.code, pos: [Math.round(st.x), Math.round(st.z)], radius: 240, map: true, prio: 2,
+        name: { en: st.name + ' Railway Station', hi: st.hi + ' रेलवे स्टेशन' },
+        desc: { en: `Station on the Patna–Gaya line (${st.km} km from Patna Jn, compressed in-game).`, hi: `पटना–गया लाइन का स्टेशन (पटना जंक्शन से ${st.km} किमी, गेम में संकुचित)।` },
+      });
+    }
+    // Mahabodhi-side temple cluster at Gaya (stepped shikhara silhouette)
+    {
+      const gst = stops[stops.length - 1];
+      const fx = Math.sin(gst.angle), fz = Math.cos(gst.angle);
+      const px = -fz, pz = fx; // west side
+      const tx2 = gst.x + px * 70, tz2 = gst.z + pz * 70;
+      const sand = '#c9a06a', sand2 = '#b98f56';
+      plain.box(tx2, 1.2, tz2, 26, 2.4, 26, 0, sand2, { top: 1.03 });
+      let ty = 2.4, tsz = 15;
+      for (let lvl = 0; lvl < 6; lvl++) {
+        plain.box(tx2, ty + 1.7, tz2, tsz, 3.4, tsz, 0, lvl % 2 ? sand2 : sand, { top: 1.05 });
+        ty += 3.4; tsz *= 0.78;
+      }
+      plain.box(tx2, ty + 1.1, tz2, 2.2, 2.2, 2.2, Math.PI / 4, '#e2b23e', { top: 1.15 });
+      geo.addBlocker(tx2, tz2, 11);
+    }
+    stats.gayaStations = stops.length;
+    stats.gayaLen = Math.round(pathLen);
+
+    // ---- the Patna–Gaya passenger rake (loco + 4 coaches with real interiors) ----
+    const rakeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const coachBuilder = () => {
+      const b = new VColBuilder();
+      const BODY = '#1c4f8f', BODY2 = '#e8e2d0', SEAT_A = '#c4502e', SEAT_B = '#2e6db4';
+      b.box(0, 0.42, 0, 2.7, 0.5, 14.6, 0, '#23262b', { top: 0.9 });                 // underframe
+      b.box(-0.95, 0.3, -5, 1.1, 0.6, 2.4, 0, '#17191c'); b.box(0.95, 0.3, -5, 1.1, 0.6, 2.4, 0, '#17191c');
+      b.box(-0.95, 0.3, 5, 1.1, 0.6, 2.4, 0, '#17191c'); b.box(0.95, 0.3, 5, 1.1, 0.6, 2.4, 0, '#17191c'); // bogies
+      b.box(0, 0.82, 0, 2.85, 0.3, 15, 0, '#5a4a38', { top: 1.02 });                  // floor
+      for (const side of [-1, 1]) {
+        b.box(side * 1.42, 1.32, 0, 0.07, 1.05, 15, 0, BODY);                        // lower wall
+        b.box(side * 1.44, 1.95, 0, 0.04, 0.3, 15, 0, '#f2c230', { top: 0.95 });      // yellow stripe
+        for (let wz = -6.6; wz <= 6.61; wz += 1.9) b.box(side * 1.42, 2.32, wz, 0.09, 1.15, 0.24, 0, BODY); // window pillars
+        b.box(side * 1.42, 2.92, 0, 0.08, 0.34, 15, 0, BODY2);                       // top rail
+        b.box(side * 1.18, 2.52, 0, 0.42, 0.07, 13.5, 0, '#8a8f93');                 // luggage rack
+        for (let rz = -6.2; rz <= 6.21; rz += 1.55) {                                 // seats facing +z
+          const sc = Math.round(rz * 10) % 2 ? SEAT_A : SEAT_B;
+          b.box(side * 0.78, 1.14, rz, 1.02, 0.16, 1.05, 0, sc, { top: 1.05 });
+          b.box(side * 0.78, 1.52, rz - 0.52, 1.02, 0.85, 0.14, 0, sc);
+        }
+      }
+      b.box(0, 3.16, 0, 3.0, 0.16, 15.3, 0, '#cfd4d9', { top: 1.06 });                // roof
+      b.box(0, 3.3, 0, 2.2, 0.14, 14.6, 0, '#b9bfc4', { top: 1.04 });
+      for (const ez of [-7.5, 7.5]) {                                                  // end walls with centre door gap
+        b.box(-0.98, 1.9, ez, 0.95, 2.1, 0.09, 0, BODY2);
+        b.box(0.98, 1.9, ez, 0.95, 2.1, 0.09, 0, BODY2);
+        b.box(0, 2.78, ez, 1.05, 0.42, 0.09, 0, BODY2);
+      }
+      for (let fz2 = -5; fz2 <= 5; fz2 += 2.5) b.box(0, 2.98, fz2, 0.9, 0.07, 0.28, 0, '#3a3f45'); // ceiling fans
+      return b.build();
+    };
+    const locoBuilder = () => {
+      const b = new VColBuilder();
+      b.box(0, 0.55, 0, 2.6, 0.45, 14.8, 0, '#26282c', { top: 0.9 });
+      b.box(-1.0, 0.3, 5.2, 2.3, 0.5, 2.3, 0, '#202226'); b.box(1.0, 0.3, 5.2, 2.3, 0.5, 2.3, 0, '#202226');
+      b.box(-1.0, 0.3, -5.2, 2.3, 0.5, 2.3, 0, '#202226'); b.box(1.0, 0.3, -5.2, 2.3, 0.5, 2.3, 0, '#202226');
+      b.box(0, 2.1, 0, 2.95, 2.4, 15.4, 0, '#c1352b', { top: 1.08 });
+      b.box(0, 3.42, 0, 2.55, 0.14, 14.8, 0, '#d0d4d8', { top: 0.95 });
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 3; k++) b.box(side * 1.49, 2.55, -3.4 + k * 3.2, 0.04, 0.62, 1.5, 0, '#1e3048');
+        b.box(side * 1.5, 1.15, 0, 0.04, 0.28, 15.0, 0, '#f2c230');
+      }
+      b.box(0, 2.6, 7.72, 2.3, 0.8, 0.06, 0, '#182b40');
+      b.box(0, 1.1, 7.72, 2.7, 0.34, 0.07, 0, '#f2c230');
+      b.box(0, 3.85, 1.5, 1.5, 0.08, 0.1, 0, '#3b3f45');
+      b.box(0.35, 4.1, 1.5, 0.07, 0.55, 0.07, 0.4, '#3b3f45'); b.box(-0.35, 4.1, 1.5, 0.07, 0.55, 0.07, -0.4, '#3b3f45');
+      b.box(0, 4.38, 1.75, 1.7, 0.07, 0.14, 0, '#2a2d31');
+      return b.build();
+    };
+    const rakeGroup = new THREE.Group();
+    rakeGroup.name = 'gaya-rake';
+    const locoMesh = new THREE.Mesh(locoBuilder(), rakeMat);
+    rakeGroup.add(locoMesh);
+    const coachGeo = coachBuilder();
+    for (let k = 1; k <= 4; k++) {
+      const cm = new THREE.Mesh(coachGeo, rakeMat);
+      cm.position.z = -16.4 * k;
+      rakeGroup.add(cm);
+    }
+    group.add(rakeGroup);
+    gayaTrain = {
+      way: gayaWay, len: pathLen, s: stops[0].s, dir: 1, speed: 0, cruise: 34, accel: 3.2, linear: true,
+      dwell: 24, stopIdx: 0, nextIdx: 1, stops, group: rakeGroup, gap: 16.4,
+      events: [], speedMul: 1, stopped: true, atStation: stops[0],
+    };
+  }
+
   // ---- Patna Metro construction corridor (Fraser Road): median pillars, pier caps, finished spans + barricades ----
   {
     const MZ = -140, MX0 = -980, MX1 = -560, STEP = 28;
@@ -1440,6 +1716,44 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
     locoMesh.instanceMatrix.needsUpdate = true; coachMesh.instanceMatrix.needsUpdate = true;
   }
 
+  // ---- Patna–Gaya passenger rake: runs the corridor, dwells at every station, ping-pongs Jn<->Gaya ----
+  function updateGayaTrain(dt) {
+    const tr = gayaTrain;
+    if (!tr) return;
+    if (tr.dwell > 0) {
+      tr.dwell -= dt;
+      tr.speed = 0;
+      if (tr.dwell <= 0) tr.events.push({ type: 'depart', name: tr.stops[tr.stopIdx].name, idx: tr.stopIdx });
+    } else {
+      const target = tr.stops[tr.nextIdx].s;
+      const dist = Math.abs(target - tr.s);
+      const cruise = tr.cruise * (tr.speedMul || 1);
+      tr.speed = Math.min(tr.speed + tr.accel * dt * (tr.speedMul || 1), cruise, Math.max(2.0, dist * 0.5));
+      tr.s += tr.dir * tr.speed * dt;
+      const passed = tr.dir > 0 ? tr.s >= target : tr.s <= target;
+      if (passed || dist < 0.8) {
+        tr.s = target; tr.speed = 0;
+        tr.stopIdx = tr.nextIdx;
+        const stn = tr.stops[tr.stopIdx];
+        tr.atStation = stn;
+        const terminal = tr.stopIdx === 0 || tr.stopIdx === tr.stops.length - 1;
+        tr.dwell = terminal ? 12 : 6;
+        tr.events.push({ type: 'arrive', name: stn.name, idx: tr.stopIdx, terminal });
+        if (tr.stopIdx >= tr.stops.length - 1) { tr.dir = -1; tr.nextIdx = tr.stops.length - 2; }
+        else if (tr.stopIdx <= 0) { tr.dir = 1; tr.nextIdx = 1; }
+        else tr.nextIdx = tr.stopIdx + tr.dir;
+      }
+    }
+    const wrapped = ((tr.s % tr.len) + tr.len) % tr.len;
+    const pt = pointAtDistance(tr.way.p, wrapped);
+    const h = pt.angle + (tr.dir < 0 ? Math.PI : 0);
+    const bob = Math.sin(performance.now() / 110 + tr.s * 0.05) * 0.012 * Math.min(1, tr.speed / 8);
+    tr.group.position.set(pt.x, 0.1 + bob, pt.z);
+    tr.group.rotation.y = h;
+    tr.stopped = tr.dwell > 0;
+    tr.heading = h;
+  }
+
   // ---- moving traffic: autos, e-rickshaws, bikes, cars & cycles cruising the main roads --------
   const traffic = [];
   const trafficMeshes = [];
@@ -1546,7 +1860,7 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
   }
 
   return {
-    group, stats, trains, wireSpans, stallSpots, poleSpots, transformerSpots,
+    group, stats, trains, gayaTrain, wireSpans, stallSpots, poleSpots, transformerSpots,
     currentPulses: currentPts ? currentPts.userData.pulses : null,
     update(env, dt, time) {
       const night = env.nightFactor || 0;
@@ -1563,6 +1877,7 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
       const slow = (1 - night * 0.25) * (1 - (env.rain || 0) * 0.2);
       updateTraffic(step * slow);
       updateTrains(step);
+      updateGayaTrain(step);
       // electricity "current" pulses racing along the overhead wires
       if (currentPts && wireSpans.length) {
         const pulses = currentPts.userData.pulses;

@@ -135,7 +135,7 @@
   {
    "name": "office shift started from interview",
    "ok": true,
-   "extra": "{'jobId': 'office_associate', 'step': 0, 'lastAt': 0, 'startedAt': 1798618040699, 'stage': 'start', 'target': 0, 'earned': 0, 'stepsLog': []}"
+   "extra": "{'jobId': 'office_associate', 'step': 0, 'lastAt': 0, 'startedAt': 1798631633287, 'stage': 'start', 'target': 0, 'earned': 0, 'stepsLog': []}"
   },
   {
    "name": "office shift completed & paid",
@@ -220,7 +220,7 @@
   {
    "name": "jail gate locked prompt",
    "ok": true,
-   "extra": "Gate locked · 30s left | "
+   "extra": "Gate locked · 29s left | "
   },
   {
    "name": "cannot walk out before sentence/bail",

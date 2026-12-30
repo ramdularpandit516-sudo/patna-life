@@ -140,6 +140,58 @@ export class AudioSys {
     else { mk(392, 'square', 0.42, 0.075); mk(494, 'square', 0.42, 0.06); }
   }
 
+  // ---- train sounds: two-tone horn, rail-joint clickety-clack, rolling rumble loop ----
+  trainHorn(long = true) {
+    if (!this.ready) return;
+    const blast = (when, dur) => {
+      for (const [f, g0] of [[311, 0.16], [370, 0.13], [466, 0.05]]) {
+        const ctx = this.ctx, t = ctx.currentTime + when;
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+        const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = f * 3.2;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.06);
+        g.gain.setValueAtTime(g0, t + dur - 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(flt); flt.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+      }
+    };
+    if (long) { blast(0, 0.85); blast(1.05, 1.25); } else { blast(0, 0.4); blast(0.55, 0.55); }
+  }
+
+  trainClick(speedN = 0.7) {
+    if (!this.ready) return;
+    const g0 = 0.10 + speedN * 0.14;
+    this._noiseBurst(0.05, 1500, 1.2, g0, 'bandpass');
+    setTimeout(() => { if (this.ready) this._noiseBurst(0.05, 1250, 1.2, g0 * 0.85, 'bandpass'); }, 95);
+  }
+
+  startTrainRumble() {
+    if (!this.ready || this._rumbleSrc) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.5;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 190; f.Q.value = 0.6;
+    const g = ctx.createGain(); g.gain.value = 0.0001;
+    src.connect(f); f.connect(g); g.connect(this.master); src.start();
+    this._rumbleSrc = src; this._rumbleGain = g; this._rumbleFilter = f;
+  }
+
+  setTrainSpeed(speedN) {
+    if (!this.ready || !this._rumbleGain) return;
+    const t = this.ctx.currentTime;
+    this._rumbleGain.gain.setTargetAtTime(0.03 + Math.min(1, Math.abs(speedN)) * 0.20, t, 0.25);
+    this._rumbleFilter.frequency.setTargetAtTime(150 + Math.abs(speedN) * 260, t, 0.3);
+    if (this._rumbleSrc) this._rumbleSrc.playbackRate.setTargetAtTime(0.45 + Math.abs(speedN) * 0.75, t, 0.3);
+  }
+
+  stopTrainRumble() {
+    if (!this._rumbleSrc) return;
+    try {
+      const src = this._rumbleSrc, g = this._rumbleGain;
+      g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.18);
+      setTimeout(() => { try { src.stop(); } catch { /* already stopped */ } }, 800);
+    } catch { /* ignore */ }
+    this._rumbleSrc = null; this._rumbleGain = null;
+  }
+
   crash(intensity = 0.6) {
     if (!this.ready) return;
     this._noiseBurst(0.28, 900, 0.5, 0.28 * intensity, 'bandpass');

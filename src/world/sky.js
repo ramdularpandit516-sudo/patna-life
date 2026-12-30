@@ -222,7 +222,7 @@ export function updateSky(sky, hour, weather, quality, camera, focus) {
   let far = draw * (1.52 - 0.36 * rain - 0.5 * fogg);
   far = Math.max(150, far);
   env.fogNear = near; env.fogFar = far;
-  if (camera) { const wantFar = Math.max(draw + 1500, 3000); if (Math.abs(camera.far - wantFar) > 60) { camera.far = wantFar; camera.updateProjectionMatrix(); } }
+  if (camera) { const wantFar = Math.min(2300, Math.max(1650, far * 1.35 + 250)); if (Math.abs(camera.far - wantFar) > 60) { camera.far = wantFar; camera.updateProjectionMatrix(); } }
   sky.dome.position.copy(focus || sky.dome.position);
   sky.stars.position.copy(focus || sky.stars.position);
   sky.stars.rotation.y = hour * 0.02;

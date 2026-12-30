@@ -757,7 +757,7 @@ export function buildWorld(scene, data, geo, opts = {}) {
     const tbuckets = new Map();
     for (let i = 0; i < N; i++) {
       const [x, z, s] = treePos[i];
-      const key = cellKey(x, z, 320);
+      const key = cellKey(x, z, 480);
       let b = tbuckets.get(key);
       if (!b) { b = { t: [], f: [], f2: [], f3: [], lf: [], c1: [], c2: [], c3: [] }; tbuckets.set(key, b); }
       const trunkH = (2.3 + R() * 1.5) * s;
@@ -854,7 +854,7 @@ export function buildWorld(scene, data, geo, opts = {}) {
     const lbuckets = new Map();
     for (let i = 0; i < N; i++) {
       const l = lamps[i];
-      const key = cellKey(l.x, l.z, 320);
+      const key = cellKey(l.x, l.z, 480);
       let b = lbuckets.get(key);
       if (!b) { b = { p: [], a: [], h: [] }; lbuckets.set(key, b); }
       q.identity(); pos.set(l.x, 0.05, l.z); scl.set(1, l.h, 1); m.compose(pos, q, scl); b.p.push(m.clone());

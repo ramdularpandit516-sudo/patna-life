@@ -284,7 +284,7 @@ export class LifeSystem {
       return;
     }
     let remaining = this._rideRemaining(r);
-    if (remaining <= 0.05) {
+    if (remaining <= 0.45) { // close enough: settle at the drop point instead of creeping the last centimetres
       // final stop
       const last = r.pts[r.pts.length - 1];
       v.x = last[0]; v.z = last[1]; r.speed = 0; v.speed = 0;
@@ -452,7 +452,7 @@ export class LifeSystem {
     if (kind === 'station') {
       if (key === 'ticket') return { text: hi ? 'टिकट काउंटर · प्लेटफ़ॉर्म टिकट ₹10' : 'Ticket counter · Platform ticket ₹10', fn: () => { const r = g.applyAction({ type: 'buyTicket' }); if (r.ok) { g.audio?.bell(); this._toast(hi ? 'प्लेटफ़ॉर्म टिकट मिल गया — ₹10' : 'Platform ticket bought — ₹10', 'good'); } } };
       if (key === 'tea') return { text: hi ? 'चाय स्टॉल · कटिंग चाय ₹15' : 'Tea stall · Cutting chai ₹15', fn: () => { const r = g.applyAction({ type: 'buy', shopId: 'chai', itemId: 'chai' }); if (r.ok) this._toast(hi ? 'गरम चाय मिल गई ☕' : 'Hot chai in hand ☕', 'good'); } };
-      if (key === 'train') return { text: hi ? '🚆 ट्रेन में चढ़ो · सफ़र ₹60 (E से उतरो)' : '🚆 Board the train · ₹60 journey (E to alight)', fn: () => this.boardTrain() };
+      if (key === 'train') return { text: hi ? '🚆 ट्रेन में चढ़ो · प्लेटफ़ॉर्म से अंदर बैठो (E उतरना)' : '🚆 Board the train · sit inside from the platform (E to alight)', fn: () => this.boardGayaTrain() };
     } else if (kind === 'police') {
       if (key === 'fir') return {
         text: j.wanted > 0 && !j.inJail ? (hi ? 'FIR / आत्मसमर्पण करो (wanted ★' + j.wanted + ')' : 'File FIR / Surrender (wanted ★' + j.wanted + ')') : (hi ? 'FIR काउंसिल · केस की स्थिति' : 'FIR counsel · case status'),
@@ -688,67 +688,156 @@ export class LifeSystem {
   // ------------------------------------------------------------------ train travel
   _trainCoachPose(tr, k) {
     const d0 = tr.s - tr.dir * k * (tr.gap || 16.4);
-    const d = ((d0 % tr.len) + tr.len) % tr.len;
+    // linear corridor (Patna–Gaya): clamp at the termini instead of wrapping to the far end
+    const d = tr.linear ? clamp(d0, 0, tr.len) : ((d0 % tr.len) + tr.len) % tr.len;
     const pt = pointAtDistance(tr.way.p, d);
     const h = pt.angle + (tr.dir < 0 ? Math.PI : 0);
     return { x: pt.x, z: pt.z, h, px: Math.cos(h), pz: -Math.sin(h) };
   }
 
-  boardTrain() {
-    const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === 'hi';
-    if (this.trainRide || this.ride) return;
-    const trains = g.world?.street?.trains || [];
-    if (!trains.length) { this._toast(hi ? 'ट्रेन लाइन पर कोई ट्रेन नहीं' : 'No train on the line right now', 'bad'); return; }
-    const r = g.applyAction({ type: 'payFare', amount: 60 });
-    if (!r.ok) { g.audio?.error(); this._toast(hi ? 'टिकट के पैसे नहीं (₹60)' : 'Not enough money for the ticket (₹60)', 'bad', 3200); return; }
-    // pick the rake closest to Patna Junction platform and roll it into the station
-    const S = { x: -1258, z: 1098 };
-    let best = null, bestD = Infinity, bestS = 0;
-    for (const tr of trains) {
-      for (let s = 0; s < tr.len; s += 25) {
-        const pt = pointAtDistance(tr.way.p, s);
-        const d = Math.hypot(pt.x - S.x, pt.z - S.z);
-        if (d < bestD) { bestD = d; best = tr; bestS = s; }
+  _gayaTrain() {
+    return this.game.world?.street?.gayaTrain || null;
+  }
+
+  trainInfo() {
+    const tr = this._gayaTrain();
+    if (!tr) return null;
+    const cruise = tr.cruise || 34;
+    const rows = tr.stops.map((st, i) => {
+      let eta = null, status = '';
+      const ahead = tr.dir > 0 ? st.s - tr.s : tr.s - st.s;
+      if (tr.stopped && i === tr.stopIdx) { eta = 0; status = 'yahan hai'; }
+      else if (ahead > 0) {
+        eta = (tr.dwell || 0) + ahead / cruise / (tr.speedMul || 1);
+        let idxWalk = tr.nextIdx, guard = 0;
+        while (idxWalk !== i && guard++ < 40) {
+          eta += 6;
+          idxWalk += tr.dir;
+          if (idxWalk < 0 || idxWalk >= tr.stops.length) break;
+        }
+        status = i === tr.nextIdx ? 'agla station' : 'aa raha hai';
       }
+      return { name: st.name, code: st.code, km: st.km, etaSec: eta == null ? null : Math.max(0, Math.round(eta)), status };
+    });
+    return {
+      name: '63245 Patna–Gaya MEMU',
+      speedKmh: Math.round((tr.speed || 0) * 3.6),
+      atStation: tr.stopped ? (tr.atStation ? tr.atStation.name : null) : null,
+      nextName: tr.stops[tr.nextIdx] ? tr.stops[tr.nextIdx].name : null,
+      dirToGaya: tr.dir > 0,
+      stations: rows,
+    };
+  }
+
+  boardGayaTrain() {
+    const g = this.game, pl = this._pl, hi = g.lang === 'hi';
+    const tr = this._gayaTrain();
+    if (this.trainRide || this.ride) return;
+    if (!tr) { this._toast(hi ? 'ट्रेन लाइन पर कोई ट्रेन नहीं' : 'No train on the line', 'bad'); return; }
+    if (!tr.stopped) {
+      const info = this.trainInfo();
+      this._toast((hi ? '🚆 ट्रेन अभी स्टेशन पर नहीं रुकी — अगला स्टेशन: ' : '🚆 Train is not at a station right now — next: ') + (info?.nextName || ''), 'bad', 4200);
+      return;
     }
-    if (!best) return;
-    best.s = bestS + best.dir * 2 * (best.gap || 16.4); // coach #2 aligns with the platform
-    this.trainRide = { tr: best, k: 2, dist: 0, prevMode: pl.mode || 'third' };
-    if (pl.inside) g.interior.exit();
+    // must actually be near the rake's coach door
+    const pose = this._trainCoachPose(tr, 1);
+    const stn = tr.stops[tr.stopIdx];
+    const pf = { x: Math.cos(stn.angle), z: -Math.sin(stn.angle) };
+    const door = { x: pose.x + pf.x * 2.2, z: pose.z + pf.z * 2.2 };
+    if (pl.inside || Math.hypot(pl.x - door.x, pl.z - door.z) > 16) {
+      this._toast(hi ? '🚆 ट्रेन के दरवाज़े के पास जाओ (प्लेटफ़ॉर्म पर E दबाओ)' : '🚆 Go to the coach door on the platform and press E', 'bad', 3600);
+      return;
+    }
+    this.trainRide = { tr, k: 1, dist: 0, ticketPaid: false, tteDone: false, prevMode: pl.mode || 'third', first: true, clickAcc: 0, t: 0 };
     pl.frozen = true; pl.sitting = false;
-    pl.mode = 'first'; // doorway view: rake alongside, tracks ahead — no third-person clipping into the coach
+    pl.mode = 'first';
     this._advanceTrainRide(0);
+    g.audio?.init(); g.audio?.startTrainRumble();
     g.audio?.bell();
-    g.playVoice?.('announce', 0.85);
-    this._toast(hi ? '🚆 ट्रेन चल पड़ी! सफ़र का मज़ा लो — उतरने के लिए E दबाओ' : '🚆 Train rolling! Enjoy the ride — press E to get down', 'good', 4600);
-    g.save();
+    this._toast(hi ? '🚆 ट्रेन में बैठ गए! सीट पकड़ो — अंदर से 🎫 टिकट लो ₹60, TTE आने वाला है! उतरने के लिए E' : '🚆 Aboard! Grab a seat — buy a 🎫 ticket for ₹60 inside before the TTE comes! E to alight', 'good', 5600);
+    g.speakText?.(hi ? 'ट्रेन चल पड़ी है। कृपया बैठ जाएँ।' : 'Train chal padi hai. Kripya baith jayein.');
   }
 
   _advanceTrainRide(dt) {
     const g = this.game, pl = this._pl;
     const ride = this.trainRide;
     if (!ride) return;
-    ride.dist += (ride.tr.speed || 10) * dt;
-    const pose = this._trainCoachPose(ride.tr, ride.k);
-    pl.x = pose.x + pose.px * 2.05; pl.z = pose.z + pose.pz * 2.05;
-    pl.y = 0.32; pl.heading = pose.h; pl.camYaw = pose.h; pl.vy = 0; // first-person doorway view along the rake
-    if (ride.dist > 720) {
-      this._toast(g.lang === 'hi' ? '🚉 अगला स्टेशन आ गया — उतर जाओ!' : '🚉 Next station — time to alight!', 'gold', 4200);
-      this.alightTrain();
+    const tr = ride.tr;
+    tr.speedMul = (g.input?.keys?.ShiftLeft || g.input?.keys?.ShiftRight) ? 3 : 1;
+    const pose = this._trainCoachPose(tr, ride.k);
+    const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+    // seated on the window seat (row at local z +1.55): eye above the seat backs, aisle + window in view
+    pl.x = pose.x - pose.px * 0.95 + fx * 1.55;
+    pl.z = pose.z - pose.pz * 0.95 + fz * 1.55;
+    pl.y = 0.45;
+    pl.heading = pose.h;
+    if (ride.first) { pl.camYaw = pose.h; pl.camPitch = 0.04; ride.first = false; }
+    pl.vy = 0;
+    ride.dist += (tr.speed || 0) * dt;
+    ride.t += dt;
+    ride.clickAcc += (tr.speed || 0) * dt;
+    if (ride.clickAcc > 25) { ride.clickAcc -= 25; g.audio?.trainClick(Math.min(1, (tr.speed || 0) / 34)); }
+    if (ride.t > 0.25) { ride.t = 0; g.audio?.setTrainSpeed((tr.speed || 0) / (34 * (tr.speedMul || 1))); }
+    if (!ride.tteDone && ride.dist > 260) { ride.tteDone = true; this._tteCheck(); }
+  }
+
+  _tteCheck() {
+    const g = this.game, p = g.profile, hi = g.lang === 'hi', ride = this.trainRide;
+    if (!ride) return;
+    g.speakText?.('Ticket please! Ticket dikhaiye!');
+    g.audio?.bell();
+    if (ride.ticketPaid) {
+      this._toast(hi ? '🎫 TTE: टिकट देख लिया — सब ठीक है, शुभ यात्रा!' : '🎫 TTE: Ticket checked — all good, shubh yatra!', 'good', 4200);
+    } else {
+      const fine = Math.min(200, Math.max(0, p.cash || 0));
+      p.cash = (p.cash || 0) - fine;
+      this._toast((hi ? '🎫 TTE: बिना टिकट! ₹' : '🎫 TTE: No ticket! ₹') + fine + (hi ? ' जुर्माना लगा — अंदर से टिकट ले लो!' : ' fine — buy a ticket inside!'), 'bad', 5200);
+      g.audio?.error();
+      g.save();
     }
   }
 
+  buyTrainTicket() {
+    const g = this.game, hi = g.lang === 'hi';
+    if (!this.trainRide) return;
+    const r = g.applyAction({ type: 'payFare', amount: 60 });
+    if (!r.ok) { g.audio?.error(); this._toast(hi ? 'पैसे नहीं हैं टिकट के लिए (₹60)' : 'Not enough money for the ticket (₹60)', 'bad', 3200); return; }
+    this.trainRide.ticketPaid = true;
+    g.audio?.cash();
+    this._toast(hi ? '🎫 टिकट मिल गया — TTE से बचे रहोगे!' : '🎫 Ticket bought — the TTE will leave you alone!', 'good', 3600);
+    g.save();
+  }
+
   alightTrain() {
-    const g = this.game, pl = this._pl;
+    const g = this.game, pl = this._pl, hi = g.lang === 'hi';
     const ride = this.trainRide;
     if (!ride) return;
     const pose = this._trainCoachPose(ride.tr, ride.k);
-    pl.frozen = false; pl.y = 0;
-    pl.teleport(pose.x + pose.px * 3.1, pose.z + pose.pz * 3.1, Math.atan2(pose.px, pose.pz));
+    const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+    pl.frozen = false;
+    pl.teleport(pose.x - pose.px * 3.6 + fx * 1.55, pose.z - pose.pz * 3.6 + fz * 1.55, Math.atan2(-pose.px, -pose.pz));
     pl.camYaw = pl.heading;
     if (ride.prevMode) pl.mode = ride.prevMode;
+    g.audio?.stopTrainRumble();
     this.trainRide = null;
-    this._toast(g.lang === 'hi' ? 'उतर गए — शुभ यात्रा! 🚆' : 'Alighted — shubh yatra! 🚆', 'good', 3000);
+    this._toast(hi ? 'उतर गए — प्लेटफ़ॉर्म पर हो 🚆' : 'Alighted — welcome to the platform 🚆', 'good', 3000);
+  }
+
+  _drainTrainEvents() {
+    const g = this.game, hi = g.lang === 'hi';
+    const tr = this._gayaTrain();
+    if (!tr || !tr.events.length) return;
+    for (const ev of tr.events.splice(0)) {
+      if (ev.type === 'arrive') {
+        this._toast('🚉 ' + ev.name + (hi ? ' आ गया!' : ' — train arrived!'), this.trainRide ? 'gold' : '', 4200);
+        if (this.trainRide) {
+          g.speakText?.(ev.name + ' station aa gaya hai');
+          g.audio?.bell();
+        }
+      } else if (ev.type === 'depart') {
+        if (this.trainRide) g.audio?.trainHorn(false);
+      }
+    }
   }
 
   // ------------------------------------------------------------------ chasing police (wanted level)
@@ -870,6 +959,13 @@ export class LifeSystem {
     if (this.ride) this._advanceRide(Math.min(dt, 0.1));
     if (this.trainRide) this._advanceTrainRide(Math.min(dt, 0.1));
     this._updateCop(Math.min(dt, 0.1));
+    this._drainTrainEvents();
+    { // hold the rake at Patna Jn while the player is on the platform waiting to board
+      const tr = this._gayaTrain();
+      if (!this.trainRide && tr && tr.stopped && tr.stopIdx === 0 && Math.hypot(pl.x - tr.stops[0].x, pl.z - tr.stops[0].z) < 45) {
+        tr.dwell = Math.max(tr.dwell, 3);
+      }
+    }
     this._ensureParents();
     if (this._maa) this._maa.animate(dt, 0, {});
     if (this._papa) this._papa.animate(dt, 0, {});
@@ -917,12 +1013,23 @@ export class LifeSystem {
     const out = [];
     if (!p) return out;
     if (this.trainRide) {
+      const trR = this.trainRide.tr;
       out.push({
-        kind: 'life', id: 'train_alight', x: pl.x, z: pl.z, radius: 3.2, prio: 2.2,
-        label: hi ? '🚆 उतरो · E — Train se utro' : '🚆 Get down · E — alight here',
-        sub: hi ? 'ट्रैक किनारे उतरोगे' : 'Step down by the tracks',
+        kind: 'life', id: 'train_alight', x: pl.x, z: pl.z, radius: 3.4, prio: 2.2,
+        label: trR.stopped
+          ? '🚆 उतरो · E — ' + (trR.atStation ? trR.atStation.name : 'Station') + ' (E)'
+          : (hi ? '🚆 उतरो · E — चलती ट्रेन से मत उतरो, स्टेशन पर उतरो!' : '🚆 Get down · E — wait for a station!'),
+        sub: hi ? 'ट्रैक किनारे / प्लेटफ़ॉर्म पर उतरोगे' : 'Step down by the tracks / platform',
         action: () => this.alightTrain(),
       });
+      if (!this.trainRide.ticketPaid) {
+        out.push({
+          kind: 'life', id: 'train_ticket', x: pl.x, z: pl.z, radius: 3.4, prio: 2.35,
+          label: hi ? '🎫 टिकट लो ₹60 — TTE आने वाला है!' : '🎫 Buy ticket ₹60 — TTE is coming!',
+          sub: hi ? 'बिना टिकट ₹200 जुर्माना लगेगा' : 'No ticket = ₹200 fine',
+          action: () => this.buyTrainTicket(),
+        });
+      }
       return out;
     }
     if (pl.inside || g.vehicleSys.driving || this.ride) return out;
@@ -955,12 +1062,32 @@ export class LifeSystem {
     });
     tr('fitness', this.training.fitness, hi ? '🏃 मैदान फिटनेस ड्रिल (मुफ़्त)' : '🏃 Maidan fitness drill (free)');
     tr('combat', this.training.combat, hi ? '🥊 अखाड़ा दंगल · लड़ाई अभ्यास ₹100' : '🥊 Akhara sparring · combat practice ₹100');
-    // Patna Junction platform: board a real running train
+    // Patna–Gaya MEMU: board with E whenever the rake is stopped at this platform
+    {
+      const tr = this._gayaTrain();
+      if (tr && tr.stopped) {
+        const pose = this._trainCoachPose(tr, 1);
+        const stn = tr.stops[tr.stopIdx];
+        const pf = { x: Math.cos(stn.angle), z: -Math.sin(stn.angle) };
+        const door = { x: pose.x + pf.x * 2.2, z: pose.z + pf.z * 2.2 };
+        out.push({
+          kind: 'life', id: 'train_board', x: door.x, z: door.z, radius: 7.0, prio: 1.8,
+          label: hi ? `🚆 E — ट्रेन में चढ़ो · ${stn.name}` : `🚆 E — Board the train · ${stn.name}`,
+          sub: hi ? 'अंदर बैठो · टिकट अंदर ₹60 · E उतरना' : 'Sit inside · ticket ₹60 inside · E to alight',
+          action: () => this.boardGayaTrain(),
+        });
+      }
+    }
+    // Patna Junction platform timetable prompt (when the rake is away)
     out.push({
-      kind: 'life', id: 'train_board', x: -1254, z: 1097, radius: 9.0, prio: 1.65,
-      label: hi ? '🚆 ट्रेन में सफ़र करो · ₹60' : '🚆 Ride the train · ₹60',
-      sub: hi ? 'प्लेटफ़ॉर्म से चढ़ो · E से उतरो' : 'Board from the platform · E to alight',
-      action: () => this.boardTrain(),
+      kind: 'life', id: 'train_board_info', x: -1254, z: 1097, radius: 9.0, prio: 1.5,
+      label: hi ? '🚆 पटना–गया ट्रेन · E चढ़ो / M टाइम-टेबल' : '🚆 Patna–Gaya train · E to board / M timetable',
+      sub: hi ? '19 स्टेशन · गया तक' : '19 stations · all the way to Gaya',
+      action: () => {
+        const tr = this._gayaTrain();
+        if (tr && tr.stopped) this.boardGayaTrain();
+        else g.ui.openPhone('map');
+      },
     });
     return out;
   }

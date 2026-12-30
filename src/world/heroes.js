@@ -331,8 +331,26 @@ export function buildHeroes(group, geo, stats, { R }) {
       kit.box(shed, 40, 0.22, 6.4, 0, 4.4, -11 - i * 7.5, 0, 0.06);
       for (const px of [-17, -6, 6, 17]) kit.cyl(shed, 0.14, 0.18, 4.3, px, 2.15, -11 - i * 7.5, 6);
     }
+    // ---- upgraded platform: glossy slabs (sun/moon specular streaks), canopy light strips, real point lights at night, footbridge ----
+    const platFloor = kit.phong('#948f84', { specular: '#ffe9c0', shininess: 85 });
+    kit.box(platFloor, 86, 0.24, 5.2, 0, 0.12, -8.6);
+    kit.box(platFloor, 86, 0.24, 5.2, 0, 0.12, -20.5);
+    for (const lz of [-11, -18.5, -26]) for (const lx of [-16, -8, 0, 8, 16]) kit.box(warm, 1.5, 0.1, 0.4, lx, 4.18, lz);
+    // footbridge across the tracks at the east end (stairs both sides + span + name board)
+    {
+      const fbX = 30;
+      kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, 9);
+      kit.box(cream, 2.6, 7.2, 2.6, fbX, 3.6, -24);
+      kit.box(steel, 3.2, 0.5, 36, fbX, 7.35, -7.5);
+      kit.box(cream, 3.4, 0.18, 36.4, fbX, 7.68, -7.5);
+      for (const rz of [-25.2, 10.2]) kit.box(steel, 0.14, 1.0, 35, fbX, 8.25, rz);
+      for (let s = 0; s < 7; s++) kit.box(cream, 2.2, 0.32, 1.1, fbX, 0.8 + s * 0.95, 12.6 - s * 0.8);
+      blockers.push({ x: -1275 + fbX, z: 1117 + 9, r: 1.9 }, { x: -1275 + fbX, z: 1117 - 24, r: 1.9 });
+    }
     const g = kit.finalize(group);
     g.position.set(-1275, 0, 1117);
+    // (platform glow is faked with emissive strips + glossy slabs: real PointLights would slow every
+    // Lambert surface in the whole city on integrated GPUs — specular streaks still come from sun/moon.)
     for (const bx of [-22, -11, 0, 11, 22]) blockers.push({ x: -1275 + bx, z: 1117, r: 8.8 });
   }
 
