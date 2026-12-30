@@ -1,0 +1,10 @@
+node_modules/
+shots/cine/
+shots/_*.png
+media/_work/
+media/tts/
+debug_*.png
+*.tmp
+__pycache__/
+*.log
+*.pyc

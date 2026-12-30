@@ -1,0 +1,331 @@
+{
+ "passed": 65,
+ "total": 65,
+ "results": [
+  {
+   "name": "station door prompt",
+   "ok": true,
+   "extra": "🚉 Patna Junction — Waiting Hall | Enter station waiting hall"
+  },
+  {
+   "name": "enter station waiting hall",
+   "ok": true,
+   "extra": "{'in': True, 'pub': 'station'}"
+  },
+  {
+   "name": "bench sit prompt",
+   "ok": true,
+   "extra": "Sit / stand · bench | "
+  },
+  {
+   "name": "sat on station bench",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "stand up by moving",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "ticket counter prompt",
+   "ok": true,
+   "extra": "Ticket counter · Platform ticket ₹10 | "
+  },
+  {
+   "name": "bought platform ticket",
+   "ok": true,
+   "extra": "[2490, 1]"
+  },
+  {
+   "name": "station tea stall",
+   "ok": true,
+   "extra": "Tea stall · Cutting chai ₹15 | "
+  },
+  {
+   "name": "exit station via door",
+   "ok": true,
+   "extra": "Leave building | "
+  },
+  {
+   "name": "taxi_auto present",
+   "ok": true,
+   "extra": "[-1206, 1143]"
+  },
+  {
+   "name": "auto ride prompt",
+   "ok": true,
+   "extra": "🛺 Auto ride · Auto Bhai (meter fare) | Choose a destination · pay or refuse"
+  },
+  {
+   "name": "auto modal opens",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "deny keeps player at stand",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "ride started on road path",
+   "ok": true,
+   "extra": "{'n': 3, 'total': 97.50340465434181, 'paused': True, 'speed': 2.1}"
+  },
+  {
+   "name": "fare deducted",
+   "ok": true,
+   "extra": "2440 vs 2440"
+  },
+  {
+   "name": "ride arrived at destination",
+   "ok": true,
+   "extra": "[-1263.4, 1072.9, False, True]"
+  },
+  {
+   "name": "college door prompt",
+   "ok": true,
+   "extra": "🎓 Patna College — Class Room | Enter Patna College"
+  },
+  {
+   "name": "entered college",
+   "ok": true,
+   "extra": "Leave building | "
+  },
+  {
+   "name": "comms class prompt",
+   "ok": true,
+   "extra": "🗣️ Communication class · ₹150 (+36 XP · Lv 1) | "
+  },
+  {
+   "name": "communication class trained",
+   "ok": true,
+   "extra": "[36, 2290]"
+  },
+  {
+   "name": "company door prompt",
+   "ok": true,
+   "extra": "💼 Patna Techworks — Office | Enter Patna Techworks office"
+  },
+  {
+   "name": "entered company office",
+   "ok": true,
+   "extra": "Leave building | "
+  },
+  {
+   "name": "office job gated by interview",
+   "ok": true,
+   "extra": "{'ok': False, 'reason': 'need_interview', 'key': 'needInterview'}"
+  },
+  {
+   "name": "HR interview prompt",
+   "ok": true,
+   "extra": "HR interview · Patna Techworks | "
+  },
+  {
+   "name": "interview modal opens",
+   "ok": true,
+   "extra": "HR interview · Patna Techworks | "
+  },
+  {
+   "name": "interview passed and hired",
+   "ok": true,
+   "extra": "{'n': 'hired', 'passed': True, 'score': 3}"
+  },
+  {
+   "name": "office shift started from interview",
+   "ok": true,
+   "extra": "{'jobId': 'office_associate', 'step': 0, 'lastAt': 0, 'startedAt': 1798609872908, 'stage': 'start', 'target': 0, 'earned': 0, 'stepsLog': []}"
+  },
+  {
+   "name": "office shift completed & paid",
+   "ok": true,
+   "extra": "[2990, None, 1, 1]"
+  },
+  {
+   "name": "career officeShifts tracked",
+   "ok": true,
+   "extra": "{'company': 'patna_techworks', 'role': 'office_associate', 'interviewPassed': True, 'interviews': 1, 'lastScore': 3, 'officeShifts': 1, 'hiredDay': 1}"
+  },
+  {
+   "name": "laptop freelance task + cooldown",
+   "ok": true,
+   "extra": "[1, 3030, 14]"
+  },
+  {
+   "name": "dhaba door prompt",
+   "ok": true,
+   "extra": "🍽️ Litti Chokha Rasoi — Dining | Enter the dhaba dining hall"
+  },
+  {
+   "name": "entered dhaba",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "dhaba kitchen prompt",
+   "ok": true,
+   "extra": "Kitchen · Litti-chokha thali ₹120 (+60 energy) | "
+  },
+  {
+   "name": "meal served (+energy)",
+   "ok": true,
+   "extra": "100"
+  },
+  {
+   "name": "mall door prompt",
+   "ok": true,
+   "extra": "🛍️ Bailey Road Mall | Enter Bailey Road Mall"
+  },
+  {
+   "name": "entered mall",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mall fashion counter prompt",
+   "ok": true,
+   "extra": "Fashion store · browse | "
+  },
+  {
+   "name": "mall store opens real shop modal",
+   "ok": true,
+   "extra": "Fashion store · browse | "
+  },
+  {
+   "name": "shopkeeper dialogue prompt",
+   "ok": true,
+   "extra": "Ramu Chaiwala | Talk"
+  },
+  {
+   "name": "theft option present",
+   "ok": true,
+   "extra": "['🛍️ Show shop — Ramu Chai Stall', '🕶️ Grab cash from the counter (theft — police will notice)', '💼 Ask for work', '🗣️ Ask about Patna', '📍 About this area', '👋 Bye']"
+  },
+  {
+   "name": "theft: loot + wanted 1",
+   "ok": true,
+   "extra": "[1, 3060]"
+  },
+  {
+   "name": "arrested near police -> jail interior",
+   "ok": true,
+   "extra": "{'j': {'wanted': 1, 'status': 'arrested', 'crimes': [{'type': 'theft', 'shopId': 'chai', 'at': 2100, 'loot': 150}], 'cases': [{'id': 'CASE-01-1', 'crimes': ['theft'], 'day': 1, 'bail': 250, 'fine': 300, 'stage': 'arrested', 'decided': False}], 'record': [], 'openCase': {'id': 'CASE-01-1', 'crimes': "
+  },
+  {
+   "name": "case/FIR created with bail & sentence",
+   "ok": true,
+   "extra": "{'id': 'CASE-01-1', 'crimes': ['theft'], 'day': 1, 'bail': 250, 'fine': 300, 'stage': 'arrested', 'decided': False}"
+  },
+  {
+   "name": "jail gate locked prompt",
+   "ok": true,
+   "extra": "Gate locked · 29s left | "
+  },
+  {
+   "name": "cannot walk out before sentence/bail",
+   "ok": true,
+   "extra": "{'in': True, 'pub': 'jail', 'j': True}"
+  },
+  {
+   "name": "bail paid from phone -> released",
+   "ok": true,
+   "extra": "{'wanted': 0, 'status': 'bailed', 'crimes': [{'type': 'theft', 'shopId': 'chai', 'at': 2100, 'loot': 150}], 'cases': [{'id': 'CASE-01-1', 'crimes': ['theft'], 'day': 1, 'bail': 250, 'fine': 300, 'stage': 'closed', 'decided': False, 'outcome': 'bailed', 'closedDay': 1}], 'record': [{'id': 'CASE-01-1'"
+  },
+  {
+   "name": "bail recorded in history",
+   "ok": true,
+   "extra": "[{'id': 'CASE-01-1', 'outcome': 'bailed', 'day': 1, 'paid': 250}]"
+  },
+  {
+   "name": "assault via action sets wanted",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "police station door prompt",
+   "ok": true,
+   "extra": "🚓 Gandhi Maidan Police Station | Enter police station"
+  },
+  {
+   "name": "entered police station",
+   "ok": true,
+   "extra": "Leave building | "
+  },
+  {
+   "name": "FIR/surrender prompt",
+   "ok": true,
+   "extra": "File FIR / Surrender (wanted ★1) | "
+  },
+  {
+   "name": "FIR filed -> lock-up",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "sentence served gate prompt",
+   "ok": true,
+   "extra": "Open gate · finish sentence & release | "
+  },
+  {
+   "name": "served sentence -> released & clean",
+   "ok": true,
+   "extra": "[{'id': 'CASE-01-1', 'outcome': 'bailed', 'day': 1, 'paid': 250}, {'id': 'FIR-01-2', 'outcome': 'served', 'day': 1, 'paid': 0}]"
+  },
+  {
+   "name": "court door prompt",
+   "ok": true,
+   "extra": "⚖️ Patna Civil Court | Enter civil court"
+  },
+  {
+   "name": "entered civil court",
+   "ok": true,
+   "extra": "Leave building | "
+  },
+  {
+   "name": "court hearing prompt",
+   "ok": true,
+   "extra": "Hearing · appear before the judge | "
+  },
+  {
+   "name": "hearing done, fine reduced 25%",
+   "ok": true,
+   "extra": "{'id': 'FIR-01-3', 'crimes': ['theft', 'assault', 'assault'], 'day': 1, 'bail': 250, 'fine': 225, 'stage': 'fir', 'decided': True}"
+  },
+  {
+   "name": "fine paid via phone -> case closed",
+   "ok": true,
+   "extra": "[{'id': 'CASE-01-1', 'outcome': 'bailed', 'day': 1, 'paid': 250}, {'id': 'FIR-01-2', 'outcome': 'served', 'day': 1, 'paid': 0}, {'id': 'FIR-01-3', 'outcome': 'fined', 'day': 1, 'paid': 225}]"
+  },
+  {
+   "name": "punch near NPC: combat XP + assault wanted",
+   "ok": true,
+   "extra": "[1, 4]"
+  },
+  {
+   "name": "story ending modal triggers when all chapters complete",
+   "ok": true,
+   "extra": "ending"
+  },
+  {
+   "name": "credits reachable from ending",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "phone story tab shows chapters & skills",
+   "ok": true,
+   "extra": "STORY / 5/5 chapters done / Skills / 🗣️ Communication / Lv 1 / 💻 Computer & Tech / Lv 1 / 🥊 Combat / Lv 1 / 🏃 Fitness / Lv 1 / Comms: intervie"
+  },
+  {
+   "name": "save/reload keeps career, skills, justice & ending",
+   "ok": true,
+   "extra": "{'hired': True, 'comms': 92, 'tech': 14, 'combat': 4, 'rec': 3, 'ending': True, 'name': 'LifeTester'}"
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "extra": "{'errs': {'errs': [], '_errs': [], 'loop': None}, 'logs': []}"
+  }
+ ]
+}

@@ -1,0 +1,117 @@
+# Phase Status — Verified vs. Unverified / Missing
+
+This file is deliberately blunt: only things **actually exercised by an automated test in real Chrome** are listed
+as verified. Anything else is listed as unverified or missing.
+
+- Automated suites (all run on the final build):
+  - `tools/physics_test.py` — **23/23 passed** (steering, speed, rider visibility, collisions, auto ride, trains/transformers/signs, off-road placement)
+  - `tools/core_test.py` — **23/23 passed** (core life-sim loop regression)
+  - `tools/life_test.py` — **65/65 passed** (life systems: interiors, auto rides, crime/justice, career, story, persistence)
+- Browser used for tests: real Chrome (Playwright) with **software WebGL (SwiftShader)** on this laptop
+  (Ryzen 5 3500U / Vega 8 / ~6.3 GB RAM). Software rendering is slow (single-digit fps while a full-screen sky + city
+  scene is drawn in software); a real GPU should be much faster. See "Performance" below.
+- Test output logs / screenshots: `shots/life_test_result.json`, `shots/core_test_result.json`,
+  `shots/physics_test_result.json`, `shots/*.png`.
+
+## Verified (automated, real Chrome)
+
+### World, identity & performance
+- Bundled OSM data loads and the 3D city builds: 10,224 road ways, 5,288 rendered buildings (119 road-overlapping OSM
+  footprints skipped, 1,550 infill houses), 2,732 trees, 860 streetlights, 330 detailed stalls, 73 hoardings with
+  poster art, 520 utility poles, 46 pole-mounted transformers, 7 running trains, 298 parked vehicles, 78 traffic
+  vehicles, 332 crowd figures, 13 cows, 8 dogs — with zero console/page errors across the three suites.
+- **Roads** are continuous mitred ribbons (no torn bends / overlap flaps), with long segments subdivided; marked
+  lanes, kerbs and footpaths on busy roads near hotspots.
+- **Off-road placement** (asserted by `physics_test.py`): no stall centre, utility pole or transformer inside a
+  carriageway; no rendered building centred on a road; stalls/poles/transformers/trees/lamps/hoardings/infill
+  houses all check road clearance; buildings are filtered when their footprint sits on a carriageway.
+- **Stalls**: plank counters, cloth drapes, back-rack shelves of packets, striped awnings with valance, hanging
+  bulbs (additive glow at night), crates/sacks, type-specific goods for all 18 stall types (chai & samosa,
+  litti chokha, pan, kirana, sweets, mobile recharge, sabzi/fruit, sarees, tyre/puncture, stationery/xerox, lassi,
+  chaat, bhojanalay, medical, eggs/chicken...), framed readable **Hindi + English signboards** on the front and a
+  corrugated back sheet with a pasted Bihar poster on the rear. Stalls near busy hotspots keep full detail; distant
+  ones use a lighter version with the same silhouette/sign/awning.
+- **Bihar signage & posters**: a 1024×1296 sign atlas (Devanagari + English shop names) and a 1024×1024 poster atlas
+  with 8 vector-art posters (Bihar Dekho, Patna Metro, Chhath Puja, Litti Chokha, Sonepur Mela, Nalanda, Golghar,
+  Patna Life) on hoardings, stall backs; emissive at night.
+- **Electricity identity**: 520 concrete/steel poles with double cross-arms, porcelain insulators, AE meter boxes;
+  5,600+ catenary span segments carrying 3-phase + LT conductors; 46 pole-mounted transformers with plinths, fins,
+  bushings and yellow danger plates; 150 animated "current" glow pulses travelling along wires with flicker.
+- **Trains**: 7 trains placed on real OSM railway lines near busy areas (Patna Junction, Rajendra Nagar, Kumhrar...),
+  each a WAP-4 style loco + 5 blue coaches with lit windows and bogies; `physics_test.py` asserts they exist on rail
+  lines and actually move along the tracks while playing.
+- **Night**: Ganga ghat (steps, chhatris, aarti diyas, string lights, additive glow halos), moonlit night palette,
+  lamps/stall bulbs/windows glow.
+- **Performance**: static city geometry is split into spatial chunks (frustum-culled) and trees/lamps are chunked
+  instanced batches; at spawn this cuts triangles submitted per frame from ~1.17 M to ~150–170 k. See "Unverified".
+
+### Physics, riding & collisions (`tools/physics_test.py`)
+- `F` enters the nearest parked vehicle from open ground; the player avatar is **re-parented into the vehicle**,
+  visible and seated while driving.
+- Holding `W` accelerates to real road speed (scooter > 5 m/s in the test; top speeds 13.5–24 m/s by vehicle type).
+- Steering: `D` / `ArrowRight` steers screen-right (heading **decreases**); `A` / `ArrowLeft` steers screen-left
+  (heading **increases**).
+- `F` exits: player avatar returns to the foot group, stepped out beside the vehicle.
+- On-foot player is **blocked by a parked vehicle** and by an **NPC** (does not pass through).
+- Driving into another stationary vehicle **collides and stops short** (damage increases).
+- Ambient traffic **brakes and stops** for the player standing ahead.
+- On foot, collisions use the same `GeoIndex` blockers (buildings, trees, lamps, stalls, poles, transformers,
+  hoarding posts, parked vehicles, NPCs) with sliding.
+
+### Auto ride (`tools/life_test.py`)
+- Prompt at the stand, 8 real destinations with distance + metered fare (night charge), **Refuse** moves no money,
+  **Pay** deducts the fare via `payFare` and starts a ride along the real OSM road graph (A* over roads).
+- The taxi auto now **accelerates, follows the route, brakes to a stop at the destination and holds** with brake
+  lights; the player is seated inside as a passenger; on arrival the player is placed out at the drop point and the
+  auto stays there. (Previously the ride never stopped; fixed and covered by `ride arrived at destination`.)
+
+### Core life-sim loop (`tools/core_test.py`)
+- New game creation with name; tutorial modal; enter game.
+- Player movement on foot (keyboard), camera modes.
+- Phone opens with 9 tabs (Work, Story, Case, Ghar, Bank, Bag, Map, Co-op, Settings); Escape closes it.
+- Bank deposit / withdraw via Phone → Bank; shop purchase via Ramu's shop modal; item use from Bag.
+- Vehicle enter / drive (accelerates, burns fuel) / exit.
+- Property office: rent a room, enter it from Phone → Ghar, sleep to next day (energy restored).
+- Weather switch (rain), graphics preset switch (Low), language toggle (English ↔ हिंदी).
+- Pause/resume via Escape; save + reload + Continue restores profile.
+
+### Life systems (`tools/life_test.py`)
+- **Public buildings with interiors:** station waiting hall, police station, hospital, college, civil court,
+  Patna Techworks office, Litti-Chokha Rasoi dhaba, Bailey Road Mall — door prompt, enter, interior prompts,
+  exit through the door; bench sitting and standing up.
+- **Station actions:** platform ticket ₹10, cutting chai ₹15.
+- **College training:** communication class ₹150 (+36 XP).
+- **Career:** office job blocked before interview, HR interview 3-question flow, hired, office shift with 3 tasks
+  → paid ₹850, laptop freelance task ₹40 + tech XP with cooldown.
+- **Dhaba:** litti-chokha thali ₹120 restores energy; **Mall:** fashion store opens the real shop modal.
+- **Theft → FIR/case → police station → lock-up → sentence → release**, **bail** via Phone → Case.
+- **Court hearing** reduces fine 25 % (₹300 → ₹225); pay fine closes the case.
+- **Combat:** `R` punch near an NPC gives combat XP + assault wanted.
+- **Story:** 5 chapters with live checklists; ending modal "Patna Ka Nawab" triggers when all done; credits and
+  Phone → Story tab (chapters + skill levels).
+- **Persistence:** career, skills, justice record and story ending survive reload + Continue.
+
+## Unverified (implemented, not yet proven by an automated test in this environment)
+- **Two-browser co-op over MQTT** (`wss://broker.emqx.io:8084/mqtt`): code exists and is bundled, UI flow exists,
+  but end-to-end two-client multiplayer has not been verified (public broker reachability varies).
+- **Real Vega 8 GPU frame rate**: all tests ran on SwiftShader (software). Rendering in software is slow because the
+  full-screen procedural sky and city fill-rate are CPU-rasterised here; real hardware acceleration was not measured
+  in this environment. Graphics default to Low/Auto and static geometry is chunked for frustum culling.
+- **Hindi UI strings**: keys exist for all new life UI; only a subset of screens was visually proofread in Hindi.
+- **Hospital treatment, fitness drill, akhara sparring, mall electronics store, property buying** (owned home):
+  same code paths as tested actions; story setup used `buyProperty`, but these were not each individually clicked
+  through in a dedicated test.
+- **Job list beyond `office_associate`** and **long-session stability** (multi-hour play, memory growth).
+- **Audio** (WebAudio synth, horn, rain) — created on first click in the browser; not asserted by tests.
+- **Train collision with player** — trains run on the OSM rail corridors for scenery; they are not solid to the
+  player (walking on tracks is possible).
+
+## Not implemented / out of scope for this prototype
+- **Unreal Engine 5 build**: not installed on this laptop; `ue5-handoff/` + `docs/UNREAL_HANDOFF.md` are an
+  **uncompiled plan/scaffold**, not a working UE5 project. No Blueprints, no `.uasset` content.
+- **Dedicated multiplayer server, anti-cheat, voice chat, matchmaking** — co-op relies on a public MQTT broker.
+- **Full GTA-scale content** — the map is real Patna, gameplay is a compact life-sim prototype.
+- **Pedestrian/vehicle traffic collision damage, wanted police chases, weapons** beyond the punch interaction.
+- **Mobile/touch controls** — desktop keyboard + mouse only.
+- **Cloud saves** — saves live in browser `localStorage` only.
+- **Real-money economy** — in-game rupees only.

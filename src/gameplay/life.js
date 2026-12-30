@@ -1,0 +1,761 @@
+// Life systems: public-building interiors, auto-rickshaw rides with real road routing, combat,
+// crime/wanted/FIR/bail/court/jail, skills & training, the Patna Techworks interview, and the story arc.
+import * as THREE from 'three';
+import {
+  PUBLIC_BUILDINGS, BUILDING_BY_ID, AUTO_DESTS, autoFare, TRAININGS, INTERVIEW, STORY, storyState, skillLevel,
+} from '../core/lifecontent.js';
+import { isOpen } from '../core/state.js';
+import { JOB_BY_ID } from '../core/content.js';
+import { L, t } from '../core/i18n.js';
+import { clamp, damp, dampAngle } from '../core/util.js';
+
+export const JAIL_BUILDING = {
+  id: 'jail', kind: 'jail', icon: '🔒',
+  name: { en: 'Patna Camp Jail — Lock-up', hi: 'पटना कैंप जेल — लॉकअप' },
+  door: { en: 'Lock-up', hi: 'लॉकअप' },
+  hours: [0, 24],
+};
+
+class MinHeap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(it) {
+    const a = this.a; a.push(it); let i = a.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; }
+  }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last; let i = 0;
+      for (;;) {
+        let l = i * 2 + 1, r = l + 1, m = i;
+        if (l < a.length && a[l][0] < a[m][0]) m = l;
+        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i], a[m]]; i = m;
+      }
+    }
+    return top;
+  }
+}
+
+const SKIP_CLASSES = new Set(['footway', 'path', 'steps', 'cycleway', 'pedestrian', 'bridleway', 'corridor', 'construction', 'proposed']);
+
+export class LifeSystem {
+  constructor(game) {
+    this.game = game;
+    this.ride = null;
+    this.autoState = null;
+    this.interview = null;
+    this.graph = null;
+    this._tick = 0; this._storyT = 0;
+    this._arresting = 0; this._arrestWarnAt = 0;
+    this._lastDone = -1;
+    this.training = {};
+    this.doors = {};
+    this._placeDoors();
+  }
+
+  // ------------------------------------------------------------------ placement
+  _placeDoors() {
+    const geo = this.game.geo;
+    for (const b of PUBLIC_BUILDINGS) {
+      const p = geo?.randomOpenNear ? (geo.randomOpenNear(b.near[0], b.near[1], Math.max(2.5, b.radius * 0.7), Math.random, 80, true) || b.near) : b.near;
+      this.doors[b.id] = [p[0], p[1]];
+    }
+    // training corners on Gandhi Maidan (open ground, validated)
+    const mk = (x, z) => { const p = geo?.randomOpenNear ? (geo.randomOpenNear(x, z, 14, Math.random, 60, true) || [x, z]) : [x, z]; return { x: p[0], z: p[1] }; };
+    this.training.fitness = mk(-566, -405);
+    this.training.combat = mk(-530, -438);
+    this.electronicsDoor = this.doors.company ? [this.doors.company[0] + 2.2, this.doors.company[1]] : [0, 0];
+    // keep the Patna Techworks office job target on the real office doorstep
+    try {
+      const oj = JOB_BY_ID.office_associate || null;
+      if (oj && this.doors.company) { oj.pos = [this.doors.company[0], this.doors.company[1]]; oj.targetRadius = 8.5; }
+    } catch { /* ignore */ }
+  }
+
+  // ------------------------------------------------------------------ helpers
+  _toast(msg, kind = '', dur) { this.game.toast(msg, kind, dur); }
+  get _pl() { return this.game.player; }
+
+  // ------------------------------------------------------------------ road routing (for auto rides)
+  _buildGraph() {
+    const geo = this.game.geo;
+    const nodes = new Map();
+    const keyOf = (x, z) => Math.round(x / 9) + ',' + Math.round(z / 9);
+    const getNode = (x, z) => {
+      const k = keyOf(x, z);
+      let n = nodes.get(k);
+      if (!n) { n = { k, x, z, edges: [] }; nodes.set(k, n); }
+      return n;
+    };
+    for (const w of geo.roadWays) {
+      if (SKIP_CLASSES.has(w.c) || w.len < 5) continue;
+      const p = w.p; if (!p || p.length < 4) continue;
+      const ax = p[0], az = p[1], bx = p[p.length - 2], bz = p[p.length - 1];
+      if (Math.abs(ax - bx) + Math.abs(az - bz) < 3) continue;
+      const na = getNode(ax, az), nb = getNode(bx, bz);
+      if (na === nb) continue;
+      const pts = [];
+      for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+      na.edges.push({ to: nb.k, pts, len: w.len });
+      nb.edges.push({ to: na.k, pts: pts.slice().reverse(), len: w.len });
+    }
+    this.graph = { nodes, list: Array.from(nodes.values()) };
+  }
+
+  _nearestNode(x, z) {
+    if (!this.graph) this._buildGraph();
+    let best = null, bd = Infinity;
+    for (const n of this.graph.list) {
+      const d = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z);
+      if (d < bd) { bd = d; best = n; }
+    }
+    return best;
+  }
+
+  routeOnRoads(from, to) {
+    try {
+      if (!this.graph) this._buildGraph();
+      const nodes = this.graph.nodes;
+      const s = this._nearestNode(from.x, from.z), t = this._nearestNode(to.x, to.z);
+      if (!s || !t) return this._fallbackPath(from, to);
+      if (s.k === t.k) return [[from.x, from.z], [s.x, s.z], [to.x, to.z]];
+      const gScore = new Map([[s.k, 0]]);
+      const came = new Map();
+      const open = new MinHeap();
+      const h = (n) => Math.hypot(n.x - t.x, n.z - t.z);
+      open.push([h(s), s.k, s]);
+      let iter = 0, found = false;
+      while (open.size && iter++ < 60000) {
+        const [, k, n] = open.pop();
+        if (k === t.k) { found = true; break; }
+        const gk = gScore.get(k) || 0;
+        for (const e of n.edges) {
+          const ng = gk + e.len;
+          if (ng < (gScore.get(e.to) ?? Infinity)) {
+            gScore.set(e.to, ng);
+            came.set(e.to, { from: k, pts: e.pts });
+            const nn = nodes.get(e.to);
+            if (nn) open.push([ng + h(nn), e.to, nn]);
+          }
+        }
+      }
+      if (!found) return this._fallbackPath(from, to);
+      const chunks = [];
+      let cur = t.k, guard = 0;
+      while (cur !== s.k && came.has(cur) && guard++ < 5000) {
+        const c = came.get(cur);
+        chunks.unshift(c.pts);
+        cur = c.from;
+      }
+      const pts = [[from.x, from.z]];
+      for (const ch of chunks) {
+        for (let i = 0; i < ch.length; i++) {
+          const p = ch[i], last = pts[pts.length - 1];
+          if (i === 0 && Math.hypot(p[0] - last[0], p[1] - last[1]) < 3) continue;
+          if (i === ch.length - 1 && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.2) continue;
+          pts.push(p);
+        }
+      }
+      pts.push([to.x, to.z]);
+      return pts;
+    } catch (err) {
+      console.warn('route failed', err);
+      return this._fallbackPath(from, to);
+    }
+  }
+
+  _fallbackPath(from, to) {
+    const mx = (from.x + to.x) / 2, mz = (from.z + to.z) / 2;
+    const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
+    const off = Math.min(60, len * 0.18);
+    return [[from.x, from.z], [mx - (dz / len) * off, mz + (dx / len) * off], [to.x, to.z]];
+  }
+
+  _pathLength(pts) {
+    let L2 = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (Number.isFinite(d)) L2 += d;
+    }
+    return L2;
+  }
+
+  // ------------------------------------------------------------------ auto rides
+  _taxi() {
+    const vs = this.game.vehicleSys;
+    return vs.vehicles.find((v) => v.type === 'taxi_auto' && v.kind !== 'traffic') || vs.vehicles.find((v) => v.kind === 'parked' && (v.type === 'taxi_auto' || v.type === 'auto')) || null;
+  }
+
+  openAuto() {
+    const g = this.game, p = g.profile, pl = this._pl;
+    if (p.justice.inJail) { this._toast(t('inJail'), 'bad'); return; }
+    if (this.ride) return;
+    const taxi = this._taxi();
+    const from = { x: taxi ? taxi.x : pl.x, z: taxi ? taxi.z : pl.z };
+    const hour = p.clock.minutes / 60;
+    const dests = AUTO_DESTS.map((d) => {
+      const straight = Math.hypot(d.pos[0] - from.x, d.pos[1] - from.z);
+      const dist = Math.round(straight * 1.34);
+      return { ...d, dist, fare: autoFare(dist, Math.max(0, hour)) };
+    }).sort((a, b) => a.dist - b.dist);
+    this.autoState = { from, dests, confirm: null, payResult: null };
+    g.audio?.click();
+    g.ui.openModal({ kind: 'auto' });
+  }
+
+  chooseAutoDest(i) {
+    if (!this.autoState) return;
+    this.autoState.confirm = i; this.autoState.payResult = null;
+    this.game.audio?.click();
+    this.game.ui.refreshOverlay();
+  }
+
+  autoBack() {
+    if (!this.autoState) return;
+    this.autoState.confirm = null;
+    this.game.audio?.click();
+    this.game.ui.refreshOverlay();
+  }
+
+  confirmAuto(pay) {
+    const g = this.game, p = g.profile, st = this.autoState;
+    if (!st || st.confirm == null) return;
+    const d = st.dests[st.confirm];
+    if (!pay) {
+      g.audio?.click(); g.ui.closeOverlay();
+      this._toast(g.lang === 'hi' ? 'ऑटो भैया: “पैसे नहीं तो पैदल चलो भैया!” — किराया मना किया' : "Auto bhai: 'No money? Walk it then, bhaiya!' — fare denied", '', 3600);
+      this.autoState = null;
+      return;
+    }
+    const res = g.applyAction({ type: 'payFare', amount: d.fare });
+    if (!res.ok) { g.audio?.error(); g.ui.refreshOverlay(); return; }
+    g.audio?.cash();
+    g.ui.closeOverlay();
+    this.autoState = null;
+    this.startRide(d, d.fare);
+  }
+
+  startRide(dest, fare) {
+    const g = this.game, pl = this._pl, taxi = this._taxi();
+    if (!taxi) { this._toast(t('notNow'), 'bad'); return; }
+    const vs = g.vehicleSys;
+    if (vs && vs.driving) vs.exit(true);
+    const pts = this.routeOnRoads({ x: taxi.x, z: taxi.z }, { x: dest.pos[0], z: dest.pos[1] });
+    const total = this._pathLength(pts);
+    this.ride = {
+      v: taxi, pts, seg: 0, t: 0, total, done: 0, speed: 0, vmax: 11.5, accel: 4.2, brake: 5.2,
+      hold: 0, dest, fare, heading: taxi.heading,
+    };
+    taxi.speed = 0; taxi.steer = 0; taxi.driver = 'taxi';
+    pl.frozen = true; pl.sitting = true;
+    pl.x = taxi.x; pl.z = taxi.z; pl.camYaw = taxi.heading; pl.heading = taxi.heading;
+    if (vs && vs.mountRider) vs.mountRider(taxi, true);
+    this._toast((g.lang === 'hi' ? 'ऑटो चल पड़ा — ' : 'Auto set off for ') + L(dest.name) + (g.lang === 'hi' ? ` · किराया ₹${fare}` : ` · fare ₹${fare}`), '', 3200);
+  }
+
+  _rideRemaining(r) {
+    if (r.seg >= r.pts.length - 1) return 0;
+    const a = r.pts[r.seg], b = r.pts[r.seg + 1];
+    let rem = (Math.hypot(b[0] - a[0], b[1] - a[1]) || 0) * (1 - r.t);
+    for (let i = r.seg + 1; i < r.pts.length - 1; i++) {
+      const p = r.pts[i], q = r.pts[i + 1];
+      rem += Math.hypot(q[0] - p[0], q[1] - p[1]) || 0;
+    }
+    return rem;
+  }
+
+  _advanceRide(dt) {
+    const r = this.ride, pl = this._pl, v = r.v, g = this.game;
+    if (!r) return;
+    // stopped at the destination: hold briefly with brake lights, then get out
+    if (r.hold > 0) {
+      r.hold -= dt;
+      v.speed = 0;
+      if (v.model && v.model.tailMat) v.model.tailMat.emissiveIntensity = 1.8;
+      if (r.hold <= 0) this._finishRide();
+      return;
+    }
+    let remaining = this._rideRemaining(r);
+    if (remaining <= 0.05) {
+      // final stop
+      const last = r.pts[r.pts.length - 1];
+      v.x = last[0]; v.z = last[1]; r.speed = 0; v.speed = 0;
+      v.group.position.set(last[0], 0.015, last[1]);
+      if (v.model && v.model.tailMat) v.model.tailMat.emissiveIntensity = 1.8;
+      r.hold = 0.7;
+      return;
+    }
+    // accelerate up to cruise, then brake so the auto comes to rest exactly at the drop point
+    const brakeDist = (r.speed * r.speed) / (2 * r.brake);
+    const target = Math.min(r.vmax, Math.sqrt(2 * r.brake * Math.max(0, remaining - 0.08)));
+    if (brakeDist >= remaining - 0.08) r.speed = Math.max(0.4, target);
+    else r.speed = Math.min(target + r.vmax, r.speed + r.accel * dt);
+    if (r.speed > r.vmax) r.speed = r.vmax;
+    let move = Math.min(r.speed * dt, remaining);
+    const prevX = v.x, prevZ = v.z;
+    while (move > 0 && r.seg < r.pts.length - 1) {
+      const a = r.pts[r.seg], b = r.pts[r.seg + 1];
+      const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.001;
+      const left = segLen * (1 - r.t);
+      if (move < left) { r.t += move / segLen; move = 0; }
+      else { move -= left; r.seg += 1; r.t = 0; }
+    }
+    if (r.seg >= r.pts.length - 1) {
+      const last = r.pts[r.pts.length - 1];
+      v.x = last[0]; v.z = last[1]; v.speed = 0; r.speed = 0;
+      v.group.position.set(last[0], 0.015, last[1]);
+      if (v.model && v.model.tailMat) v.model.tailMat.emissiveIntensity = 1.8;
+      r.hold = 0.7;
+      pl.x = last[0]; pl.z = last[1];
+      return;
+    }
+    const a = r.pts[r.seg], b = r.pts[r.seg + 1];
+    const x = a[0] + (b[0] - a[0]) * r.t, z = a[1] + (b[1] - a[1]) * r.t;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const want = Math.atan2(dx, dz);
+    r.heading = dampAngle(r.heading, want, 6, dt);
+    v.x = x; v.z = z; v.heading = r.heading; v.speed = r.speed;
+    const braking = brakeDist >= remaining - 0.5;
+    v.group.position.set(x, 0.015 + Math.sin(r.done * 9.5) * 0.008, z);
+    v.group.rotation.y = r.heading;
+    if (v.model) {
+      if (v.model.tailMat) v.model.tailMat.emissiveIntensity = braking ? 1.8 : 0.4;
+      if (v.model.headMat) v.model.headMat.emissiveIntensity = 0.6;
+    }
+    if (v.model && v.model.wheels) {
+      v.wheelRoll = (v.wheelRoll || 0) + (Math.hypot(x - prevX, z - prevZ) / 0.33);
+      for (const w of v.model.wheels) w.rotation.x = -v.wheelRoll;
+    }
+    // subtle body roll on turns + brake dive
+    v.group.rotation.z = damp(v.group.rotation.z, 0, 6, dt);
+    v.group.rotation.x = damp(v.group.rotation.x, braking ? 0.035 : 0, 6, dt);
+    r.done += dt;
+    pl.x = x; pl.z = z; pl.heading = r.heading;
+    pl.camYaw = dampAngle(pl.camYaw, r.heading, 3.2, dt);
+    if (pl.avatar) pl.avatar.group.visible = true;
+  }
+
+  _finishRide() {
+    const r = this.ride, pl = this._pl, g = this.game, v = r.v, vs = g.vehicleSys;
+    if (!r) return;
+    this.ride = null;
+    const x = r.dest.pos[0], z = r.dest.pos[1];
+    // settle the taxi exactly at the drop point, upright
+    v.x = x; v.z = z; v.speed = 0; v.steer = 0; v.driver = null;
+    v.heading = r.heading;
+    v.group.position.set(x, 0.015, z);
+    v.group.rotation.set(0, r.heading, 0);
+    if (v.model && v.model.tailMat) v.model.tailMat.emissiveIntensity = 0.35;
+    if (vs && vs.unmountRider) vs.unmountRider(v);
+    // step out on the left side of the auto (kerb side)
+    const fx = Math.sin(r.heading), fz = Math.cos(r.heading);
+    const lx = fz, lz = -fx;
+    let ox = x + lx * (v.halfW + 0.95), oz = z + lz * (v.halfW + 0.95);
+    if (g.geo.blocked(ox, oz, 0.38, true)) { ox = x - lx * (v.halfW + 0.95); oz = z - lz * (v.halfW + 0.95); }
+    if (g.geo.blocked(ox, oz, 0.38, true)) { ox = x - fx * (v.halfL + 0.9); oz = z - fz * (v.halfL + 0.9); }
+    pl.frozen = false; pl.sitting = false;
+    pl.x = ox; pl.z = oz; pl.heading = r.heading; pl.camYaw = r.heading;
+    pl.syncGroup?.();
+    if (pl.avatar) pl.avatar.group.visible = true;
+    g.audio?.horn('auto');
+    this._toast((g.lang === 'hi' ? 'पहुँच गए: ' : 'Reached ') + L(r.dest.name) + (g.lang === 'hi' ? ` · ₹${r.fare} चुकाए` : ` · ₹${r.fare} paid`), 'gold', 3600);
+    g.save?.();
+  }
+
+  _abortRide() {
+    if (!this.ride) return;
+    const r = this.ride, pl = this._pl, vs = this.game.vehicleSys;
+    this.ride = null;
+    pl.frozen = false; pl.sitting = false;
+    if (vs && vs.unmountRider) vs.unmountRider(r.v);
+    if (pl.avatar) pl.avatar.group.visible = true;
+    r.v.speed = 0; r.v.driver = null;
+    pl.syncGroup?.();
+  }
+
+  // ------------------------------------------------------------------ public building doors & spots
+  enterPublic(id) {
+    const g = this.game, p = g.profile, b = BUILDING_BY_ID[id];
+    if (!b) return false;
+    if (this.ride) { this._toast(t('notNow'), 'bad'); return false; }
+    if (!isOpen(b.hours, p.clock.minutes)) { g.audio?.error(); this._toast(t('closedNow'), 'bad'); return false; }
+    if (this._pl.inside) return false;
+    if (b.kind === 'company' && g.lang && false) return false;
+    g.audio?.uiOpen();
+    return g.interior.enterPublic(b);
+  }
+
+  exitPublic() {
+    const g = this.game;
+    if (this.ride) return;
+    g.interior.exit();
+  }
+
+  _jail() {
+    const g = this.game, p = g.profile, j = p.justice;
+    if (this.ride) return;
+    const fromInside = this._pl.inside;
+    const ret = fromInside ? null : { x: this._pl.x, z: this._pl.z, heading: this._pl.heading, camYaw: this._pl.camYaw };
+    g.audio?.uiOpen();
+    g.interior.enterPublic(JAIL_BUILDING, { keepReturn: fromInside });
+    const door = this.doors.police || [-186, -339];
+    g.interior.returnPos = ret && j.inJail && !j.openCase ? ret : { x: door[0], z: door[1], heading: Math.PI, camYaw: Math.PI };
+    if (fromInside) g.interior.returnPos = { x: door[0], z: door[1], heading: Math.PI, camYaw: Math.PI };
+  }
+
+  _enterJailForArrest() {
+    const g = this.game;
+    if (this._pl.inside) g.interior.exit(); // silent street reset below
+    this._jail();
+    // _jail computed returnPos from player's last street pos; force police-station doorstep
+    const door = this.doors.police || [-186, -339];
+    g.interior.returnPos = { x: door[0], z: door[1], heading: Math.PI, camYaw: Math.PI };
+  }
+
+  publicInteractables() {
+    const g = this.game, T = (k) => t(k), pub = g.interior.publicId;
+    const b = BUILDING_BY_ID[pub] || (pub === 'jail' ? JAIL_BUILDING : null);
+    if (!b) return [];
+    const out = [];
+    const add = (key, x, z, radius, text, action, prio = 1.35) => out.push({ id: 'pub:' + key, kind: 'interior', x, z, radius, text, action, prio });
+    const spacing = g.interior.hz - 0.25;
+    if (b.kind === 'jail') {
+      for (const sp of g.interior.publicSpots) {
+        const a = this._spotAction(b, sp.key); if (a) add(sp.key, sp.x, sp.z, sp.r, a.text, a.fn);
+      }
+    } else {
+      add('exit', 0, spacing, 1.9, T('leaveBuilding'), () => this.exitPublic(), 1.2);
+      for (const sp of g.interior.publicSpots) {
+        const a = this._spotAction(b, sp.key); if (a) add(sp.key, sp.x, sp.z, sp.r, a.text, a.fn);
+      }
+    }
+    let ni = 0;
+    for (const sp of (g.interior.sitSpots || [])) {
+      ni++;
+      add('sit' + ni, sp.x, sp.z, 1.05, T('toggleSit') + ' · ' + sp.label, () => g.sitDown(sp.x, sp.z, sp.h, sp.label), 0.65);
+    }
+    return out;
+  }
+
+  _spotAction(b, key) {
+    const g = this.game, p = g.profile, j = p.justice, hi = g.lang === 'hi';
+    const T = (k) => t(k);
+    const kind = b.kind;
+    if (kind === 'station') {
+      if (key === 'ticket') return { text: hi ? 'टिकट काउंटर · प्लेटफ़ॉर्म टिकट ₹10' : 'Ticket counter · Platform ticket ₹10', fn: () => { const r = g.applyAction({ type: 'buyTicket' }); if (r.ok) { g.audio?.bell(); this._toast(hi ? 'प्लेटफ़ॉर्म टिकट मिल गया — ₹10' : 'Platform ticket bought — ₹10', 'good'); } } };
+      if (key === 'tea') return { text: hi ? 'चाय स्टॉल · कटिंग चाय ₹15' : 'Tea stall · Cutting chai ₹15', fn: () => { const r = g.applyAction({ type: 'buy', shopId: 'chai', itemId: 'chai' }); if (r.ok) this._toast(hi ? 'गरम चाय मिल गई ☕' : 'Hot chai in hand ☕', 'good'); } };
+    } else if (kind === 'police') {
+      if (key === 'fir') return {
+        text: j.wanted > 0 && !j.inJail ? (hi ? 'FIR / आत्मसमर्पण करो (wanted ★' + j.wanted + ')' : 'File FIR / Surrender (wanted ★' + j.wanted + ')') : (hi ? 'FIR काउंसिल · केस की स्थिति' : 'FIR counsel · case status'),
+        fn: () => {
+          if (j.inJail) { this._toast(T('inJail'), 'bad'); return; }
+          if (j.wanted > 0) {
+            const r = g.applyAction({ type: 'surrender', nowMs: performance.now() });
+            if (!r.ok) return;
+            g.audio?.bell();
+            this._toast((hi ? 'FIR दर्ज: ' : 'FIR filed: ') + r.data.caseId + (hi ? ` · ज़मानत ₹${r.data.bail} · सज़ा ${r.data.jailLeft}s` : ` · bail ₹${r.data.bail} · sentence ${r.data.jailLeft}s`), 'gold', 5200);
+            g.save(); this._jail();
+          } else if (j.openCase && j.openCase.stage !== 'closed') {
+            this._jail();
+          } else {
+            g.audio?.bell();
+            this._toast(hi ? 'आपका रिकॉर्ड साफ़ है — कोई केस नहीं' : 'Your record is clean — no case against you', 'good', 3200);
+          }
+        },
+      };
+      if (key === 'lockup') return { text: hi ? 'लॉक-अप · हिरासत कक्ष' : 'Lock-up · holding cell', fn: () => {
+        if (j.openCase && j.openCase.stage !== 'closed') this._jail();
+        else this._toast(hi ? 'लॉक-अप सिर्फ़ आरोपियों के लिए है' : 'The lock-up is only for the accused', '');
+      } };
+    } else if (kind === 'hospital') {
+      if (key === 'reception') return { text: hi ? 'रिसेप्शन · इलाज ₹150 (health 100)' : 'Reception · Treatment ₹150 (health 100)', fn: () => { const r = g.applyAction({ type: 'hospital' }); if (r.ok) { g.audio?.chime(); this._toast(hi ? 'इलाज हो गया — सेहत पूरी (₹150)' : 'Treated — health restored (₹150)', 'good', 3600); g.save(); } } };
+    } else if (kind === 'college') {
+      if (key === 'comms') return this._trainAction('comms');
+      if (key === 'tech') return this._trainAction('tech');
+    } else if (kind === 'court') {
+      if (key === 'hearing') return { text: j.openCase && j.openCase.stage !== 'closed' ? (hi ? 'सुनवाई · जज के सामने पेशी' : 'Hearing · appear before the judge') : (hi ? 'अदालत · कोई लंबित केस नहीं' : 'Court · no pending case'), fn: () => {
+        const r = g.applyAction({ type: 'courtHearing' });
+        if (!r.ok) return;
+        g.audio?.bell();
+        this._toast((hi ? 'सुनवाई पूरी · जुर्माना ₹' : 'Hearing done · fine ₹') + r.data.fine + (hi ? ' — अब जुर्माना भरो या सज़ा काटो' : ' — pay the fine or serve the sentence'), 'gold', 4800);
+        g.save();
+      } };
+    } else if (kind === 'company') {
+      if (key === 'hr') return { text: p.career.interviewPassed ? (hi ? 'HR केबिन · नौकरी मिल चुकी है' : 'HR cabin · you are hired') : (hi ? 'HR इंटरव्यू · पटना टेकवर्क्स' : 'HR interview · Patna Techworks'), fn: () => {
+        if (p.career.interviewPassed) {
+          if (!p.job.active) { this.exitPublic(); const r = g.startShift('office_associate'); if (!r.ok) this._jobFail(r); }
+          else this._toast(hi ? 'आपकी शिफ्ट चल रही है — काम पूरा करो' : 'Your shift is active — finish the tasks', '');
+        } else this.openInterview();
+      } };
+      if (key === 'work') return { text: hi ? 'ऑफिस डेस्क · शिफ्ट शुरू करो' : 'Office desk · start your shift', fn: () => {
+        if (!p.career.interviewPassed) { g.audio?.error(); this._toast(hi ? 'पहले HR इंटरव्यू पास करो' : 'Clear the HR interview first', 'bad', 3600); this.openInterview(); return; }
+        if (!p.job.active) { this.exitPublic(); const r = g.startShift('office_associate'); if (!r.ok) this._jobFail(r); }
+        else this._toast(hi ? 'शिफ्ट चालू है — टास्क पूरे करो' : 'Shift already active — finish the tasks', '');
+      } };
+      if (key === 'laptop') return { text: hi ? 'लैपटॉप · फ्रीलांस काम (तकनीक +XP, पैसे)' : 'Laptop · freelance task (tech XP + pay)', fn: () => this.laptopWork() };
+    } else if (kind === 'dhaba') {
+      if (key === 'meal') return { text: hi ? 'रसोई · लिट्टी-चोखा थाली ₹120 (+60 ऊर्जा)' : 'Kitchen · Litti-chokha thali ₹120 (+60 energy)', fn: () => { const r = g.applyAction({ type: 'orderMeal' }); if (r.ok) { g.audio?.chime(); this._toast(hi ? 'गरम लिट्टी-चोखा थाली आ गई! (+60 ऊर्जा)' : 'Hot litti-chokha thali served! (+60 energy)', 'good', 3600); g.save(); } } };
+    } else if (kind === 'mall') {
+      if (key === 'clothing') return { text: hi ? 'कपड़ों की दुकान · शॉपिंग' : 'Fashion store · browse', fn: () => { g.audio?.bell(); g.ui.openShop('clothing'); } };
+      if (key === 'electronics') return { text: hi ? 'इलेक्ट्रॉनिक्स · शॉपिंग' : 'Electronics store · browse', fn: () => { g.audio?.bell(); g.ui.openShop('electronics'); } };
+    } else if (kind === 'jail') {
+      if (key === 'jail_gate') {
+        const canServe = !!(j.openCase && j.openCase.decided === true);
+        return {
+        text: (j.jailLeft > 0 && !canServe) ? (hi ? `गेट बंद है · सज़ा बाकी ${Math.ceil(j.jailLeft)}s` : `Gate locked · ${Math.ceil(j.jailLeft)}s left`) : (hi ? 'गेट खोलो · सज़ा पूरी करके रिहा होओ' : 'Open gate · finish sentence & release'),
+        fn: () => {
+          if (j.inJail && j.jailLeft > 0 && !canServe) { g.audio?.error(); this._toast((hi ? `सज़ा बाकी है: ${Math.ceil(j.jailLeft)} सेकंड` : `Sentence remaining: ${Math.ceil(j.jailLeft)}s`) + (hi ? ' — फोन से ज़मानत भरो या इंतज़ार करो' : ' — pay bail from the phone or wait'), '', 3600); return; }
+          const r = g.applyAction({ type: 'serveJail' });
+          if (!r.ok) { g.audio?.error(); this._toast(T(r.key, r.key), 'bad'); return; }
+          g.audio?.bell();
+          this._toast(hi ? 'सज़ा पूरी — रिहा! रिकॉर्ड में दर्ज हुआ' : 'Sentence served — released! Record updated', 'gold', 4000);
+          g.interior.exit(); g.save();
+        },
+      }; }
+      if (key === 'jail_bail') return {
+        text: j.openCase && j.openCase.stage !== 'closed' ? (hi ? `ज़मानत काउंटर · ₹${j.openCase.bail} भरो` : `Bail counter · pay ₹${j.openCase.bail}`) : (hi ? 'ज़मानत काउंटर · कोई केस नहीं' : 'Bail counter · no open case'),
+        fn: () => {
+          const r = g.applyAction({ type: 'bail' });
+          if (!r.ok) return;
+          g.audio?.cash();
+          this._toast((hi ? 'ज़मानत मंज़ूर — ₹' : 'Bail granted — ₹') + r.data.paid + (hi ? ' · रिहा' : ' paid · released'), 'gold', 4000);
+          g.interior.exit(); g.save();
+        },
+      };
+    }
+    return null;
+  }
+
+  _trainAction(skill) {
+    const g = this.game, p = g.profile, hi = g.lang === 'hi', tr = TRAININGS[skill];
+    const lvl = skillLevel(p.skills[skill] || 0);
+    return {
+      text: `${tr.icon} ${L(tr.name)} · ₹${tr.cost} (+${tr.xp} XP · Lv ${lvl})`,
+      fn: () => this.train(skill),
+    };
+  }
+
+  train(skill) {
+    const g = this.game, p = g.profile, hi = g.lang === 'hi', tr = TRAININGS[skill];
+    if (!tr) return;
+    const before = skillLevel(p.skills[skill] || 0);
+    const r = g.applyAction({ type: 'train', skill, nowMs: performance.now() });
+    if (!r.ok) return;
+    g.audio?.chime();
+    const up = r.data.level > before;
+    this._toast(`${L(tr.name)} ${hi ? 'पूरी' : 'done'} · +${tr.xp} XP` + (up ? ` · ${hi ? 'लेवल अप! Lv' : 'LEVEL UP! Lv'} ${r.data.level}` : ` · Lv ${r.data.level}`), up ? 'gold' : 'good', 3600);
+    g.save();
+  }
+
+  laptopWork() {
+    const g = this.game, hi = g.lang === 'hi';
+    const r = g.applyAction({ type: 'laptopWork', nowMs: performance.now() });
+    if (!r.ok) return;
+    g.audio?.cash();
+    this._toast((hi ? `फ्रीलांस टास्क पूरा · +₹${r.data.pay} · तकनीक Lv ${r.data.level}` : `Freelance task done · +₹${r.data.pay} · tech Lv ${r.data.level}`), 'good', 3400);
+  }
+
+  _jobFail(r) {
+    const g = this.game, hi = g.lang === 'hi';
+    g.audio?.error();
+    const msg = r.key === 'need_interview' ? (hi ? 'पहले पटना टेकवर्क्स का HR इंटरव्यू पास करो' : 'Clear the Patna Techworks HR interview first')
+      : r.key === 'outside_workplace' || r.reason === 'outside_workplace' ? (hi ? 'कंपनी ऑफिस (बोरिंग रोड) के पास जाओ' : 'Go to the Patna Techworks office on Boring Road')
+      : r.key === 'shift_active' ? (hi ? 'पहले चालू शिफ्ट खत्म करो' : 'Finish your active shift first')
+      : t(r.key || 'notNow', r.key || '');
+    this._toast(msg, 'bad', 3600);
+  }
+
+  // ------------------------------------------------------------------ interview
+  openInterview() {
+    const g = this.game, p = g.profile, hi = g.lang === 'hi';
+    if (p.career.interviewPassed) { this._toast(hi ? 'आप पहले से नियुक्त हो' : 'You are already hired', 'good'); return; }
+    if (p.job.active) { g.audio?.error(); this._toast(hi ? 'इंटरव्यू से पहले चालू शिफ्ट खत्म करो' : 'Finish your active shift before the interview', 'bad', 3600); return; }
+    this.interview = { qIdx: 0, answers: [], result: null, lastScore: 0 };
+    g.audio?.uiOpen();
+    g.ui.openModal({ kind: 'interview' });
+  }
+
+  answerInterview(i) {
+    const g = this.game, p = g.profile, iv = this.interview;
+    if (!iv || iv.result) return;
+    iv.answers.push(i);
+    if (iv.qIdx < INTERVIEW.questions.length - 1) { iv.qIdx += 1; g.audio?.click(); g.ui.refreshOverlay(); return; }
+    const r = g.applyAction({ type: 'interview', answers: iv.answers.slice() });
+    g.audio?.[r.ok && r.key === 'hired' ? 'chime' : 'error']?.();
+    iv.result = r.key; iv.lastScore = r.data?.score || 0;
+    g.save();
+    g.ui.refreshOverlay();
+  }
+
+  closeInterview() {
+    this.interview = null;
+    this.game.ui.closeOverlay();
+  }
+
+  // ------------------------------------------------------------------ combat / crime
+  attack() {
+    const g = this.game, pl = this._pl, p = g.profile, hi = g.lang === 'hi';
+    if (g.state !== 'playing' || g.cinematic || g.ui.overlayOpen() || pl.inside || g.vehicleSys.driving || this.ride || pl.frozen || pl.sitting) return;
+    const now = performance.now();
+    if (now < (this._nextPunch || 0)) return;
+    this._nextPunch = now + 430;
+    g.audio?.click();
+    const fx = Math.sin(pl.heading), fz = Math.cos(pl.heading);
+    let target = null, best = 2.7;
+    const consider = (x, z, name, kind, ref) => {
+      const dx = x - pl.x, dz = z - pl.z, d = Math.hypot(dx, dz);
+      if (d > 2.7) return;
+      if (d > 0.7 && (dx * fx + dz * fz) / d < 0.1) return;
+      if (d < best) { best = d; target = { x, z, name, kind, ref }; }
+    };
+    for (const npc of g.npcs.named) {
+      if (!g.npcs.isNamedActive(npc, p.clock.minutes)) continue;
+      consider(npc.x, npc.z, L(npc.def.name), 'named', npc);
+    }
+    const amb = g.npcs.nearestAmbient ? g.npcs.nearestAmbient(pl.x, pl.z, 2.7) : null;
+    if (amb) consider(amb.x, amb.z, amb.name, 'ambient', amb);
+    if (!target) {
+      if (now > (this._missToast || 0)) { this._missToast = now + 1400; this._toast(hi ? 'हवा में घूँसा — कोई पास नहीं' : 'Punched air — nobody in reach', '', 1600); }
+      return;
+    }
+    g.shake = 0.45;
+    const lvl = skillLevel(p.skills.combat || 0);
+    const dmg = 16 + lvl * 5 + Math.floor(Math.random() * 6);
+    if (target.kind === 'ambient') {
+      const a = target.ref;
+      const dx = a.x - pl.x, dz = a.z - pl.z, dd = Math.hypot(dx, dz) || 1;
+      a.state = 'walk'; a.timer = 22; a.tx = a.x + (dx / dd) * 9; a.tz = a.z + (dz / dd) * 9;
+    }
+    const before = lvl;
+    p.skills.combat = (p.skills.combat || 0) + 4;
+    const r = g.applyAction({ type: 'assault', nowMs: performance.now() });
+    if (!r.ok) { this._toast(t(r.key || 'notNow', r.key || ''), 'bad'); return; }
+    const nowLv = skillLevel(p.skills.combat);
+    this._toast((hi ? `${target.name} पर वार! ${dmg} नुकसान · मारपीट दर्ज · wanted ★${r.data.wanted}` : `Hit ${target.name}! ${dmg} dmg · assault recorded · wanted ★${r.data.wanted}`) + (nowLv > before ? (hi ? ' · दंगल Lv अप!' : ' · Combat level up!') : ''), 'bad', 4000);
+    g.save();
+  }
+
+  rob(shopId) {
+    const g = this.game, hi = g.lang === 'hi';
+    const r = g.applyAction({ type: 'steal', shopId, nowMs: performance.now() });
+    if (!r.ok) { g.audio?.error(); this._toast(t(r.key || 'notNow', r.key || ''), 'bad', 3200); return r; }
+    g.audio?.cash();
+    this._toast((hi ? `चोरी! +₹${r.data.loot} · मालिक ने देख लिया — wanted ★${r.data.wanted}` : `Theft! +₹${r.data.loot} · the owner noticed — wanted ★${r.data.wanted}`), 'bad', 4200);
+    g.save();
+    return r;
+  }
+
+  _policePos() {
+    const g = this.game, npc = g.npcs.named.find((n) => n.id === 'thana_incharge') || g.npcs.named.find((n) => n.def.uniform);
+    if (npc) return { x: npc.x, z: npc.z };
+    return { x: this.doors.police?.[0] ?? -186, z: this.doors.police?.[1] ?? -339 };
+  }
+
+  _checkArrest(dt) {
+    const g = this.game, p = g.profile, j = p.justice, pl = this._pl, now = performance.now();
+    if (j.wanted <= 0 || j.inJail || pl.inside || this.ride || pl.frozen) { this._arresting = 0; return; }
+    const pp = this._policePos();
+    const d = Math.hypot(pl.x - pp.x, pl.z - pp.z);
+    const nearCourt = Math.hypot(pl.x - (this.doors.court?.[0] ?? -1120), pl.z - (this.doors.court?.[1] ?? 1330)) < 8 && isOpen([10, 17], p.clock.minutes);
+    if (d < 13.5 || nearCourt) {
+      this._arresting += dt;
+      if (now > this._arrestWarnAt) {
+        this._arrestWarnAt = now + 5000;
+        this._toast(g.lang === 'hi' ? '🚨 पुलिस आपको घूर रही है — भागो या थाने में आत्मसमर्पण करो!' : '🚨 Police have spotted you — run, or surrender at the thana!', 'bad', 3600);
+      }
+      if (this._arresting >= 2.2) {
+        this._arresting = 0;
+        const r = g.applyAction({ type: 'arrest', nowMs: now });
+        if (r.ok) {
+          g.audio?.bell();
+          this._toast((g.lang === 'hi' ? 'गिरफ्तार! केस ' : 'Arrested! Case ') + r.data.caseId + (g.lang === 'hi' ? ` · ज़मानत ₹${r.data.bail} · सज़ा ${r.data.jailLeft}s` : ` · bail ₹${r.data.bail} · sentence ${r.data.jailLeft}s`), 'bad', 5200);
+          g.save();
+          this._enterJailForArrest();
+        }
+      }
+    } else this._arresting = Math.max(0, this._arresting - dt * 0.5);
+  }
+
+  // ------------------------------------------------------------------ per-frame + outside interactables
+  update(dt) {
+    const g = this.game, p = g.profile, pl = this._pl;
+    if (!p) return;
+    if (this.ride) this._advanceRide(Math.min(dt, 0.1));
+    // jail countdown
+    const j = p.justice;
+    if (j.inJail && j.jailLeft > 0) {
+      j.jailLeft = Math.max(0, j.jailLeft - dt);
+      if (j.jailLeft === 0) {
+        this._toast(g.lang === 'hi' ? 'सज़ा का समय पूरा — अब गेट खुल सकता है' : 'Sentence time complete — the gate can open now', 'good', 3800);
+        g.audio?.chime();
+      }
+    }
+    this._tick += dt;
+    if (this._tick > 0.2) {
+      this._tick = 0;
+      if (g.state === 'playing' && !this.cinematicBlocked()) {
+        this._checkArrest(0.2);
+        // story ending
+        this._storyT += 0.2;
+        if (this._storyT > 1.4) {
+          this._storyT = 0;
+          const st = storyState(p);
+          if (this._lastDone < 0) this._lastDone = st.doneCount;
+          if (st.doneCount > this._lastDone) {
+            this._lastDone = st.doneCount;
+            const done = st.chapters[st.doneCount - 1];
+            if (done) this._toast((g.lang === 'hi' ? 'अध्याय पूरा: ' : 'Chapter complete: ') + L(done.title), 'gold', 4200);
+            g.audio?.chime();
+          }
+          if (st.complete && !p.story.endingSeen && !g.ui.overlayOpen()) {
+            p.story.endingSeen = true;
+            g.save();
+            g.audio?.chime();
+            g.ui.openModal({ kind: 'ending' });
+          }
+        }
+      }
+    }
+  }
+
+  cinematicBlocked() { return !!this.game.cinematic; }
+
+  interactables() {
+    const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === 'hi';
+    const out = [];
+    if (!p || pl.inside || g.vehicleSys.driving || this.ride) return out;
+    const mins = p.clock.minutes;
+    // public building doors
+    for (const b of PUBLIC_BUILDINGS) {
+      const d = this.doors[b.id]; if (!d) continue;
+      const open = isOpen(b.hours, mins);
+      out.push({
+        kind: 'life', id: 'door_' + b.id, x: d[0], z: d[1], radius: b.radius + 0.6, prio: 1.5,
+        label: `${b.icon} ${L(b.name)}`, sub: open ? L(b.door) : t('closedNow'),
+        action: () => {
+          if (!isOpen(b.hours, p.clock.minutes)) { g.audio?.error(); this._toast(t('closedNow') + (hi ? ` · खुलता है ${b.hours[0]}:00–${b.hours[1]}:00` : ` · open ${b.hours[0]}:00–${b.hours[1]}:00`), 'bad', 3200); return; }
+          this.enterPublic(b.id);
+        },
+      });
+    }
+    // auto stand ride
+    const taxi = this._taxi();
+    if (taxi && !p.justice.inJail) {
+      out.push({
+        kind: 'life', id: 'auto_ride', x: taxi.x, z: taxi.z, radius: 4.0, prio: 1.7,
+        label: hi ? '🛺 ऑटो राइड · ऑटो भैया (किराया मीटर से)' : '🛺 Auto ride · Auto Bhai (meter fare)', sub: hi ? 'गंतव्य चुनो · पैसे दो या मना करो' : 'Choose a destination · pay or refuse',
+        action: () => this.openAuto(),
+      });
+    }
+    // training corners on the Maidan
+    const tr = (skill, pos, label) => out.push({
+      kind: 'life', id: 'train_' + skill, x: pos.x, z: pos.z, radius: 3.0, prio: 0.9, label, sub: `Lv ${skillLevel(p.skills[skill] || 0)} · ₹${TRAININGS[skill].cost}`, action: () => this.train(skill),
+    });
+    tr('fitness', this.training.fitness, hi ? '🏃 मैदान फिटनेस ड्रिल (मुफ़्त)' : '🏃 Maidan fitness drill (free)');
+    tr('combat', this.training.combat, hi ? '🥊 अखाड़ा दंगल · लड़ाई अभ्यास ₹100' : '🥊 Akhara sparring · combat practice ₹100');
+    return out;
+  }
+}

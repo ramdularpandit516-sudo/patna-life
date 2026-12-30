@@ -1,0 +1,63 @@
+{
+  "generated": "2026-12-29T13:19:53Z",
+  "fileKB": 2290,
+  "counts": {
+    "roads": 10224,
+    "buildings": 5408,
+    "water": 90,
+    "parks": 267,
+    "rails": 101,
+    "pois": 910
+  },
+  "roadClasses": {
+    "trunk": 210,
+    "trunk_link": 71,
+    "primary": 189,
+    "tertiary": 338,
+    "residential": 6911,
+    "secondary": 209,
+    "service": 1298,
+    "tertiary_link": 30,
+    "footway": 453,
+    "unclassified": 79,
+    "path": 25,
+    "living_street": 160,
+    "steps": 59,
+    "secondary_link": 29,
+    "track": 67,
+    "pedestrian": 5,
+    "motorway": 44,
+    "primary_link": 27,
+    "motorway_link": 20
+  },
+  "buildingTypes": {
+    "yes": 4986,
+    "apartments": 128,
+    "house": 53,
+    "roof": 5,
+    "train_station": 5,
+    "commercial": 55,
+    "hotel": 4,
+    "school": 21,
+    "temple": 3,
+    "college": 47,
+    "university": 14,
+    "bakehouse": 1,
+    "hospital": 13,
+    "office": 1,
+    "retail": 2,
+    "residential": 58,
+    "semidetached_house": 1,
+    "warehouse": 2,
+    "church": 1,
+    "industrial": 6,
+    "storage_tank": 2
+  },
+  "heightSources": {
+    "estimated": 4975,
+    "type": 373,
+    "levels": 50,
+    "tagged": 10
+  },
+  "curatedServices": "see src/core/content.js"
+}

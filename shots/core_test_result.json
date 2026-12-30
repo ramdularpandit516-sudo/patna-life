@@ -1,0 +1,121 @@
+{
+ "passed": 23,
+ "total": 23,
+ "results": [
+  {
+   "name": "new game starts & tutorial shown",
+   "ok": true,
+   "extra": "playing"
+  },
+  {
+   "name": "starting profile: name, cash 2500, Fraser room rented",
+   "ok": true,
+   "extra": "{'name': 'CoreTester', 'cash': 2500, 'rented': ['fraser_room']}"
+  },
+  {
+   "name": "W key moves the player on foot",
+   "ok": true,
+   "extra": "moved 1.27 m"
+  },
+  {
+   "name": "Escape pauses the game",
+   "ok": true,
+   "extra": "paused"
+  },
+  {
+   "name": "Resume button returns to playing",
+   "ok": true,
+   "extra": "playing"
+  },
+  {
+   "name": "Tab opens phone with 9 tabs",
+   "ok": true,
+   "extra": "['work', 'story', 'case', 'ghar', 'bank', 'bag', 'map', 'coop', 'settings']"
+  },
+  {
+   "name": "bank deposit via phone UI",
+   "ok": true,
+   "extra": "[2500, 25000, 1500, 26000]"
+  },
+  {
+   "name": "bank withdraw via phone UI",
+   "ok": true,
+   "extra": "[1500, 26000, 1900, 25600]"
+  },
+  {
+   "name": "graphics preset switch to Low",
+   "ok": true,
+   "extra": "{'s': 'low', 'q': 'low'}"
+  },
+  {
+   "name": "language toggle to Hindi updates UI",
+   "ok": true,
+   "extra": "सेटिंग्स / इस लैपटॉप के लिए ट्यून करो / GRAPHICS / Auto (low) / कम / म"
+  },
+  {
+   "name": "language toggle back to English",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Escape closes phone",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "shop modal buys chai",
+   "ok": true,
+   "extra": "[1900, 1885, 1, 2]"
+  },
+  {
+   "name": "item use from Bag restores energy & consumes item",
+   "ok": true,
+   "extra": "[50.389999999999986, 64.71499999999997, 2, 1]"
+  },
+  {
+   "name": "F enters nearest parked vehicle",
+   "ok": true,
+   "extra": "['Drive Scooter | Drive', {'type': 'scooter', 'fuel': 99.999412}]"
+  },
+  {
+   "name": "holding W accelerates the vehicle & burns fuel",
+   "ok": true,
+   "extra": "{'speed': 2.3038204082628493, 'fuel': 99.98813759378693, 'x': -614.669332656933, 'z': -359.3310123384971}"
+  },
+  {
+   "name": "F exits the vehicle",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "rent Kankarbagh Niwas via phone UI (deposit+first day charged)",
+   "ok": true,
+   "extra": "[['fraser_room', 'kankarbagh_niwas'], 5385, 2665]"
+  },
+  {
+   "name": "enter rented room from phone Ghar tab",
+   "ok": true,
+   "extra": "{'in': True, 'prop': 'fraser_room'}"
+  },
+  {
+   "name": "sleep in bed advances to next day and restores energy",
+   "ok": true,
+   "extra": "[1, 2, 66.7299999999999, 100, 360.15999999999997]"
+  },
+  {
+   "name": "weather switches to rain",
+   "ok": true,
+   "extra": "{'id': 'rain', 'rain': 0.42, 'wet': 0.002}"
+  },
+  {
+   "name": "save + reload + Continue restores money, home, day, name",
+   "ok": true,
+   "extra": "{'before': {'cash': 2325, 'bank': 28100, 'rented': ['fraser_room', 'kankarbagh_niwas'], 'day': 2, 'lang': 'en'}, 'after': {'cash': 2325, 'bank': 28100, 'rented': ['fraser_room', 'kankarbagh_niwas'], 'day': 2, 'name': 'CoreTester'}}"
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "extra": "{'errs': {'errs': [], '_errs': [], 'loop': None}, 'logs': []}"
+  }
+ ]
+}

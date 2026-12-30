@@ -1,0 +1,117 @@
+[
+ {
+  "name": "world has detailed stalls (>=250)",
+  "ok": true,
+  "extra": "330"
+ },
+ {
+  "name": "world has pole transformers (>=20)",
+  "ok": true,
+  "extra": "46"
+ },
+ {
+  "name": "world has utility poles + catenary wires",
+  "ok": true,
+  "extra": "[520, 5662]"
+ },
+ {
+  "name": "wires carry animated current pulses",
+  "ok": true,
+  "extra": "150"
+ },
+ {
+  "name": "trains exist on real rail lines (>=5)",
+  "ok": true,
+  "extra": "{'s': 109.12623574533069, 'len': 707.547082359826, 'dir': 1, 'cars': 6}"
+ },
+ {
+  "name": "no stall centre inside a carriageway",
+  "ok": true,
+  "extra": "0"
+ },
+ {
+  "name": "no utility pole inside a carriageway",
+  "ok": true,
+  "extra": "0"
+ },
+ {
+  "name": "no transformer inside a carriageway",
+  "ok": true,
+  "extra": "0"
+ },
+ {
+  "name": "no rendered building centred on a road",
+  "ok": true,
+  "extra": "0"
+ },
+ {
+  "name": "sign + poster atlases are high-res (>=1024 px)",
+  "ok": true,
+  "extra": "[[1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1296], [1024, 1024], [1024, 1024], [1024, 1024], [1024, 1024], [1024, 1024], [1024, 1024], [1024, 1024], [1024, 1024], [1024, 1024], [1024, "
+ },
+ {
+  "name": "trains are moving along the tracks",
+  "ok": true,
+  "extra": "[[109.12623574533069, 259.15968090431846, 342.84377845444544], [112.11841435092069, 256.12457039981234, 345.8979323472159]]"
+ },
+ {
+  "name": "found an open driving corridor",
+  "ok": true,
+  "extra": "{'x': -1171.493866229439, 'z': -403.04893410400047}"
+ },
+ {
+  "name": "F enters the scooter from open ground",
+  "ok": true,
+  "extra": "scooter"
+ },
+ {
+  "name": "rider avatar is parented to the vehicle, visible & seated",
+  "ok": true,
+  "extra": "{'parentIsVehicle': True, 'visible': True, 'local': [0, 0.14, -0.34], 'inVehicle': True, 'ridingOn': True}"
+ },
+ {
+  "name": "holding W reaches real road speed (scooter > 5 m/s)",
+  "ok": true,
+  "extra": "{'h': -2.1853628531747855, 'speed': 6.763162553506111, 'x': -1175.856586078235, 'z': -402.2062062149592, 'damage': 0}"
+ },
+ {
+  "name": "D / ArrowRight steers screen-right (heading decreases)",
+  "ok": true,
+  "extra": "[0, -2.1853628531747855]"
+ },
+ {
+  "name": "A / ArrowLeft steers screen-left (heading increases)",
+  "ok": true,
+  "extra": "[0, 1.9830500962517759, 8.301872311050756]"
+ },
+ {
+  "name": "F exits and player avatar returns to foot group",
+  "ok": true,
+  "extra": "{'driving': False, 'plParent': True, 'v': {'x': -1164.3988980188785, 'z': -401.30483879407984, 'h': 2.110077501700953, 'hw': 0.42, 'hl': 0.95}}"
+ },
+ {
+  "name": "on-foot player is blocked by a parked vehicle (never passes through)",
+  "ok": true,
+  "extra": "[{'x': -1164.51436752113, 'z': -402.07944199574}, {'x': -1164.3988980188785, 'z': -401.30483879407984}, 0.78]"
+ },
+ {
+  "name": "on-foot player is blocked by an NPC (never passes through)",
+  "ok": true,
+  "extra": "[{'x': -645.9766969971777, 'z': -307.46284084211777}, {'x': -645.9766969971777, 'z': -306.8823143482634}, 0.58]"
+ },
+ {
+  "name": "driving vehicle collides with another vehicle and stops short",
+  "ok": true,
+  "extra": "{'vz': -393.4865404098967, 'speed': -0.09670008294621509, 'damage': 5.4732828420343695, 'az': -391.04893410400047, 'ax': -1171.493866229439}"
+ },
+ {
+  "name": "ambient traffic brakes and stops for the player ahead",
+  "ok": true,
+  "extra": "{'speed': 0.016716783331263443, 'cruise': 9.837584026856348}"
+ },
+ {
+  "name": "no page errors",
+  "ok": true,
+  "extra": "{'logs': [], 'errs': {'page': [], 'loop': None}}"
+ }
+]
