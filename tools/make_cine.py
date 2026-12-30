@@ -246,6 +246,47 @@ def make_scene_clip(scene, dur, idx):
     return faded
 
 
+def add_poster_title(path):
+    """Overlay the game title + tagline (Latin + Devanagari) on the poster JPEG."""
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.open(path).convert("RGB")
+    W, H = img.size
+    grad = Image.new("L", (1, H), 0)
+    gpx = grad.load()
+    for y in range(H):
+        t = max(0.0, (y - H * 0.55) / (H * 0.45))
+        gpx[0, y] = int(215 * (t ** 1.4))
+    band = Image.new("RGB", (W, H), (8, 14, 12))
+    img = Image.composite(band, img, grad.resize((W, H)))
+    d = ImageDraw.Draw(img, "RGBA")
+
+    def font(files, size):
+        for name in files:
+            for folder in (r"C:\Windows\Fonts", "/usr/share/fonts/truetype/dejavu"):
+                p = os.path.join(folder, name)
+                if os.path.exists(p):
+                    try:
+                        return ImageFont.truetype(p, size)
+                    except Exception:
+                        pass
+        return ImageFont.load_default()
+
+    latin_b = ["arialbd.ttf", "DejaVuSans-Bold.ttf"]
+    f_title = font(latin_b, 96)
+    f_sub = font(latin_b, 34)
+    f_tag = font(["arial.ttf", "DejaVuSans.ttf"], 26)
+    f_hi_big = font(["mangalb.ttf", "mangal.ttf", "Nirmala.ttc"], 44)
+    f_hi_sub = font(["mangal.ttf", "mangalb.ttf", "Nirmala.ttc"], 34)
+    d.rectangle([64, H - 196, 74, H - 74], fill=(255, 153, 51, 255))
+    d.text((96, H - 214), "PATNA LIFE", font=f_title, fill=(255, 255, 255, 255))
+    d.text((100, H - 104), "THE REAL BIHAR", font=f_sub, fill=(255, 196, 84, 255))
+    d.text((100, H - 56), "Real Patna map  |  Life-sim  |  Play free in your browser", font=f_tag, fill=(225, 235, 230, 235))
+    d.text((W - 392, 44), "पटना लाइफ", font=f_hi_big, fill=(255, 255, 255, 245))
+    d.rectangle([W - 392, 104, W - 64, 109], fill=(255, 153, 51, 235))
+    d.text((W - 388, 116), "द रियल बिहार", font=f_hi_sub, fill=(255, 235, 200, 245))
+    img.save(path, quality=88)
+
+
 def main():
     os.makedirs(WORK, exist_ok=True)
     os.makedirs(MEDIA, exist_ok=True)
@@ -310,6 +351,10 @@ def main():
         poster_src = os.path.join(CINE, "00_ganga-setu_0.png")
     poster = os.path.join(MEDIA, "patna-life-poster.jpg")
     run([FFMPEG, "-y", "-i", poster_src, "-q:v", "2", poster])
+    try:
+        add_poster_title(poster)
+    except Exception as e:  # poster still valid without titles
+        print("poster title overlay skipped:", e, flush=True)
     print("poster:", poster, os.path.getsize(poster), "bytes", flush=True)
 
     # ---- summary json

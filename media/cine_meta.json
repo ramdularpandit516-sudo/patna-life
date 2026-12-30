@@ -1,0 +1,78 @@
+{
+ "video": "media/patna-life-cinematic.mp4",
+ "duration": 62.99,
+ "scenes": [
+  {
+   "id": "01_ganga",
+   "dur": 8.72,
+   "narr_dur": 7.771,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\00_ganga-setu_0.png"
+   ]
+  },
+  {
+   "id": "02_maidan",
+   "dur": 5.04,
+   "narr_dur": 4.091,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\01_gandhi-maidan_0.png"
+   ]
+  },
+  {
+   "id": "03_chai",
+   "dur": 7.32,
+   "narr_dur": 6.371,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\05_chai-stall-evening_0.png"
+   ]
+  },
+  {
+   "id": "04_junction",
+   "dur": 8.12,
+   "narr_dur": 7.171,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\03_patna-junction_0.png"
+   ]
+  },
+  {
+   "id": "05_college",
+   "dur": 8.68,
+   "narr_dur": 7.731,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\life_college.png",
+    "C:\\Users\\Purav raj\\patna-life\\shots\\life_company.png",
+    "C:\\Users\\Purav raj\\patna-life\\shots\\life_interview.png"
+   ]
+  },
+  {
+   "id": "06_crime",
+   "dur": 9.48,
+   "narr_dur": 8.531,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\life_phone_case.png",
+    "C:\\Users\\Purav raj\\patna-life\\shots\\life_jail.png",
+    "C:\\Users\\Purav raj\\patna-life\\shots\\life_police.png"
+   ]
+  },
+  {
+   "id": "07_city",
+   "dur": 6.95,
+   "narr_dur": 5.691,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\02_golghar_0.png",
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\04_patna-sahib_0.png",
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\08_marine-drive_0.png"
+   ]
+  },
+  {
+   "id": "08_ending",
+   "dur": 8.68,
+   "narr_dur": 7.731,
+   "imgs": [
+    "C:\\Users\\Purav raj\\patna-life\\shots\\life_ending.png",
+    "C:\\Users\\Purav raj\\patna-life\\shots\\cine\\06_night-city_0.png"
+   ]
+  }
+ ],
+ "narration": "Gemini TTS (gemini-2.5-flash-preview-tts, voice Kore) — Hinglish"
+}

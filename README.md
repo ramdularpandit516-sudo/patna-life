@@ -6,6 +6,10 @@ Patna Sahib, Ganga riverfront / Marine Drive, Golghar, Kumhrar, Eco Park and mor
 
 **Live game:** https://ramdularpandit516-sudo.github.io/patna-life/
 
+**Promo video (63 s, Gemini TTS narration):** `media/patna-life-cinematic.mp4` — also online at
+https://ramdularpandit516-sudo.github.io/patna-life/media/patna-life-cinematic.mp4
+**Poster:** `media/patna-life-poster.jpg` — https://ramdularpandit516-sudo.github.io/patna-life/media/patna-life-poster.jpg
+
 > **Important & honest note about UE5:** Unreal Engine 5 is **not installed** on this laptop and cannot run
 > comfortably on a Ryzen 5 3500U / Vega 8 / ~6.3 GB RAM machine. The playable deliverable here is therefore a
 > **lightweight Three.js (WebGL) open-world prototype** designed for this laptop (defaults to Low/Auto graphics),
