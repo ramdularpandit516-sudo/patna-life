@@ -8,6 +8,8 @@ import { isOpen } from '../core/state.js';
 import { JOB_BY_ID } from '../core/content.js';
 import { L, t } from '../core/i18n.js';
 import { clamp, damp, dampAngle } from '../core/util.js';
+import { pointAtDistance } from '../world/geo.js';
+import { buildHumanoid, makeLabelSprite } from './avatar.js';
 
 export const JAIL_BUILDING = {
   id: 'jail', kind: 'jail', icon: '🔒',
@@ -50,6 +52,9 @@ export class LifeSystem {
     this.graph = null;
     this._tick = 0; this._storyT = 0;
     this._arresting = 0; this._arrestWarnAt = 0;
+    this.trainRide = null;
+    this._cop = null; this._copCatch = 0; this._copWarnAt = 0;
+    this._parentsKey = null; this._maa = null; this._papa = null;
     this._lastDone = -1;
     this.training = {};
     this.doors = {};
@@ -447,6 +452,7 @@ export class LifeSystem {
     if (kind === 'station') {
       if (key === 'ticket') return { text: hi ? 'टिकट काउंटर · प्लेटफ़ॉर्म टिकट ₹10' : 'Ticket counter · Platform ticket ₹10', fn: () => { const r = g.applyAction({ type: 'buyTicket' }); if (r.ok) { g.audio?.bell(); this._toast(hi ? 'प्लेटफ़ॉर्म टिकट मिल गया — ₹10' : 'Platform ticket bought — ₹10', 'good'); } } };
       if (key === 'tea') return { text: hi ? 'चाय स्टॉल · कटिंग चाय ₹15' : 'Tea stall · Cutting chai ₹15', fn: () => { const r = g.applyAction({ type: 'buy', shopId: 'chai', itemId: 'chai' }); if (r.ok) this._toast(hi ? 'गरम चाय मिल गई ☕' : 'Hot chai in hand ☕', 'good'); } };
+      if (key === 'train') return { text: hi ? '🚆 ट्रेन में चढ़ो · सफ़र ₹60 (E से उतरो)' : '🚆 Board the train · ₹60 journey (E to alight)', fn: () => this.boardTrain() };
     } else if (kind === 'police') {
       if (key === 'fir') return {
         text: j.wanted > 0 && !j.inJail ? (hi ? 'FIR / आत्मसमर्पण करो (wanted ★' + j.wanted + ')' : 'File FIR / Surrender (wanted ★' + j.wanted + ')') : (hi ? 'FIR काउंसिल · केस की स्थिति' : 'FIR counsel · case status'),
@@ -679,11 +685,194 @@ export class LifeSystem {
     } else this._arresting = Math.max(0, this._arresting - dt * 0.5);
   }
 
+  // ------------------------------------------------------------------ train travel
+  _trainCoachPose(tr, k) {
+    const d0 = tr.s - tr.dir * k * (tr.gap || 16.4);
+    const d = ((d0 % tr.len) + tr.len) % tr.len;
+    const pt = pointAtDistance(tr.way.p, d);
+    const h = pt.angle + (tr.dir < 0 ? Math.PI : 0);
+    return { x: pt.x, z: pt.z, h, px: Math.cos(h), pz: -Math.sin(h) };
+  }
+
+  boardTrain() {
+    const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === 'hi';
+    if (this.trainRide || this.ride) return;
+    const trains = g.world?.street?.trains || [];
+    if (!trains.length) { this._toast(hi ? 'ट्रेन लाइन पर कोई ट्रेन नहीं' : 'No train on the line right now', 'bad'); return; }
+    const r = g.applyAction({ type: 'payFare', amount: 60 });
+    if (!r.ok) { g.audio?.error(); this._toast(hi ? 'टिकट के पैसे नहीं (₹60)' : 'Not enough money for the ticket (₹60)', 'bad', 3200); return; }
+    // pick the rake closest to Patna Junction platform and roll it into the station
+    const S = { x: -1258, z: 1098 };
+    let best = null, bestD = Infinity, bestS = 0;
+    for (const tr of trains) {
+      for (let s = 0; s < tr.len; s += 25) {
+        const pt = pointAtDistance(tr.way.p, s);
+        const d = Math.hypot(pt.x - S.x, pt.z - S.z);
+        if (d < bestD) { bestD = d; best = tr; bestS = s; }
+      }
+    }
+    if (!best) return;
+    best.s = bestS + best.dir * 2 * (best.gap || 16.4); // coach #2 aligns with the platform
+    this.trainRide = { tr: best, k: 2, dist: 0, prevMode: pl.mode || 'third' };
+    if (pl.inside) g.interior.exit();
+    pl.frozen = true; pl.sitting = false;
+    pl.mode = 'first'; // doorway view: rake alongside, tracks ahead — no third-person clipping into the coach
+    this._advanceTrainRide(0);
+    g.audio?.bell();
+    g.playVoice?.('announce', 0.85);
+    this._toast(hi ? '🚆 ट्रेन चल पड़ी! सफ़र का मज़ा लो — उतरने के लिए E दबाओ' : '🚆 Train rolling! Enjoy the ride — press E to get down', 'good', 4600);
+    g.save();
+  }
+
+  _advanceTrainRide(dt) {
+    const g = this.game, pl = this._pl;
+    const ride = this.trainRide;
+    if (!ride) return;
+    ride.dist += (ride.tr.speed || 10) * dt;
+    const pose = this._trainCoachPose(ride.tr, ride.k);
+    pl.x = pose.x + pose.px * 2.05; pl.z = pose.z + pose.pz * 2.05;
+    pl.y = 0.32; pl.heading = pose.h; pl.camYaw = pose.h; pl.vy = 0; // first-person doorway view along the rake
+    if (ride.dist > 720) {
+      this._toast(g.lang === 'hi' ? '🚉 अगला स्टेशन आ गया — उतर जाओ!' : '🚉 Next station — time to alight!', 'gold', 4200);
+      this.alightTrain();
+    }
+  }
+
+  alightTrain() {
+    const g = this.game, pl = this._pl;
+    const ride = this.trainRide;
+    if (!ride) return;
+    const pose = this._trainCoachPose(ride.tr, ride.k);
+    pl.frozen = false; pl.y = 0;
+    pl.teleport(pose.x + pose.px * 3.1, pose.z + pose.pz * 3.1, Math.atan2(pose.px, pose.pz));
+    pl.camYaw = pl.heading;
+    if (ride.prevMode) pl.mode = ride.prevMode;
+    this.trainRide = null;
+    this._toast(g.lang === 'hi' ? 'उतर गए — शुभ यात्रा! 🚆' : 'Alighted — shubh yatra! 🚆', 'good', 3000);
+  }
+
+  // ------------------------------------------------------------------ chasing police (wanted level)
+  _despawnCop() {
+    if (!this._cop) return;
+    const g = this.game;
+    g.scene.remove(this._cop.group);
+    this._cop = null; this._copCatch = 0;
+  }
+
+  _spawnCop() {
+    const g = this.game, pl = this._pl;
+    const spot = g.geo.randomOpenNear(pl.x, pl.z, 27, Math.random, 46, true) || [pl.x + 20, pl.z + 14];
+    const avatar = buildHumanoid({
+      gender: 'm', skin: '#9a6742', outfit: '#a3915f', pants: '#5a5142', hair: '#15120f',
+      cap: '#26355e', moustache: true, scale: 1.02,
+    });
+    const label = makeLabelSprite('', {}); label.visible = false;
+    avatar.group.position.set(spot[0], 0, spot[1]);
+    avatar.group.add(label);
+    g.scene.add(avatar.group);
+    this._cop = { avatar, group: avatar.group, label, x: spot[0], z: spot[1], heading: 0 };
+    this._copCatch = 0;
+    const hi = g.lang === 'hi';
+    this._toast(hi ? '🚨 पुलिस पीछे पड़ गई है — भागो, गाड़ी पकड़ो या छुप जाओ!' : '🚨 The police are after you — run, grab a vehicle, or hide indoors!', 'bad', 5200);
+    g.audio?.bell();
+    g.playVoice?.('police', 0.8);
+  }
+
+  _updateCop(dt) {
+    const g = this.game, p = g.profile, pl = this._pl, j = p?.justice;
+    if (!p || !j || j.wanted <= 0 || j.inJail || pl.inside || g.vehicleSys.driving || this.ride || this.trainRide || pl.frozen || g.state !== 'playing' || g.cinematic) {
+      if (this._cop) this._despawnCop();
+      return;
+    }
+    if (!this._cop) { this._spawnCop(); return; }
+    const cop = this._cop;
+    const dx = pl.x - cop.x, dz = pl.z - cop.z, d = Math.hypot(dx, dz);
+    if (d > 90) { this._despawnCop(); this._toast(g.lang === 'hi' ? 'पुलिस से बच निकले!' : 'You lost the police!', 'good', 3400); return; }
+    const speed = 6.1;
+    let nx = cop.x + (dx / (d || 1)) * speed * dt, nz = cop.z + (dz / (d || 1)) * speed * dt;
+    if (g.geo.blocked(nx, nz, 0.38, true)) {
+      const px2 = -dz / (d || 1), pz2 = dx / (d || 1);
+      const ax2 = cop.x + px2 * speed * dt, az2 = cop.z + pz2 * speed * dt;
+      const bx2 = cop.x - px2 * speed * dt, bz2 = cop.z - pz2 * speed * dt;
+      if (!g.geo.blocked(ax2, az2, 0.38, true)) { nx = ax2; nz = az2; }
+      else if (!g.geo.blocked(bx2, bz2, 0.38, true)) { nx = bx2; nz = bz2; }
+      else { nx = cop.x; nz = cop.z; }
+    }
+    cop.x = nx; cop.z = nz;
+    cop.heading = dampAngle(cop.heading, Math.atan2(dx, dz), 8, dt);
+    cop.group.position.set(cop.x, Math.abs(Math.sin(performance.now() / 110)) * 0.04, cop.z);
+    cop.group.rotation.y = cop.heading;
+    cop.avatar.animate(dt, 1, { speed: 1.35 });
+    cop.label.visible = d < 30;
+    if (d < 1.55) {
+      this._copCatch += dt;
+      const now = performance.now();
+      if (now > this._copWarnAt) {
+        this._copWarnAt = now + 2600;
+        this._toast(g.lang === 'hi' ? '🚨 पुलिस ने पकड़ लिया — भागो!' : '🚨 Police grabbing you — run!', 'bad', 2400);
+      }
+      if (this._copCatch >= 0.85) {
+        this._despawnCop();
+        const r = g.applyAction({ type: 'arrest', nowMs: now });
+        if (r.ok) {
+          g.audio?.bell();
+          this._toast((g.lang === 'hi' ? 'गिरफ्तार! केस ' : 'Arrested! Case ') + r.data.caseId + (g.lang === 'hi' ? ` · ज़मानत ₹${r.data.bail}` : ` · bail ₹${r.data.bail}`), 'bad', 5200);
+          g.save();
+          this._enterJailForArrest();
+        }
+      }
+    } else this._copCatch = Math.max(0, this._copCatch - dt * 1.5);
+  }
+
+  // ------------------------------------------------------------------ family at your own home (Maa & Papa)
+  _ensureParents() {
+    const g = this.game, pl = this._pl;
+    const intr = g.interior;
+    if (!pl.inside || !intr.propId || !intr.room?.group) {
+      this._parentsKey = null; this._maa = null; this._papa = null;
+      return;
+    }
+    if (this._parentsKey === intr.propId) return;
+    this._parentsKey = intr.propId;
+    const maa = buildHumanoid({ gender: 'f', skin: '#b07a52', outfit: '#b83a5e', hair: '#8f8f8f', dupatta: '#f0c24a', scale: 0.97 });
+    maa.group.position.set(-2.55, 0, 2.05); maa.group.rotation.y = Math.PI / 2 + 0.4;
+    const papa = buildHumanoid({ gender: 'm', skin: '#9a6742', outfit: '#d8d2c2', pants: '#4a4038', hair: '#6f6a63', moustache: true, gamcha: '#2f8f83', scale: 1.0 });
+    papa.group.position.set(-1.15, 0, -2.35); papa.group.rotation.y = Math.PI + 0.3;
+    intr.room.group.add(maa.group, papa.group);
+    this._maa = maa; this._papa = papa;
+  }
+
+  familyTalk(kind) {
+    const g = this.game, p = g.profile, hi = g.lang === 'hi', day = p.clock.day;
+    g.audio?.click();
+    g.playVoice?.(kind, 0.9);
+    if (kind === 'maa') {
+      if (p._maaDay === day) { this._toast(hi ? 'माँ: "बेटा, खाना खा लिया है — अराम कर।" ❤️' : 'Maa: "You already ate, beta — rest now." ❤️', '', 3600); return; }
+      p._maaDay = day;
+      p.energy = Math.min(100, (p.energy || 0) + 45);
+      this._toast(hi ? 'माँ के हाथ का गरम खाना! (+45 ऊर्जा) 🍛' : "Maa's hot home food! (+45 energy) 🍛", 'good', 4200);
+      p.stats.chats = (p.stats.chats || 0) + 1;
+      g.save();
+    } else {
+      if (p._papaDay === day) { this._toast(hi ? 'पापा: "पढ़ाई-लिखाई में ध्यान रखो।" 🙏' : 'Papa: "Focus on your work, beta." 🙏', '', 3600); return; }
+      p._papaDay = day;
+      p.cash = (p.cash || 0) + 200;
+      this._toast(hi ? 'पापा ने जेब-खर्च दिए ₹200 🙏' : 'Papa slipped you ₹200 pocket money 🙏', 'gold', 4200);
+      p.stats.chats = (p.stats.chats || 0) + 1;
+      g.save();
+    }
+  }
+
   // ------------------------------------------------------------------ per-frame + outside interactables
   update(dt) {
     const g = this.game, p = g.profile, pl = this._pl;
     if (!p) return;
     if (this.ride) this._advanceRide(Math.min(dt, 0.1));
+    if (this.trainRide) this._advanceTrainRide(Math.min(dt, 0.1));
+    this._updateCop(Math.min(dt, 0.1));
+    this._ensureParents();
+    if (this._maa) this._maa.animate(dt, 0, {});
+    if (this._papa) this._papa.animate(dt, 0, {});
     // jail countdown
     const j = p.justice;
     if (j.inJail && j.jailLeft > 0) {
@@ -726,7 +915,17 @@ export class LifeSystem {
   interactables() {
     const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === 'hi';
     const out = [];
-    if (!p || pl.inside || g.vehicleSys.driving || this.ride) return out;
+    if (!p) return out;
+    if (this.trainRide) {
+      out.push({
+        kind: 'life', id: 'train_alight', x: pl.x, z: pl.z, radius: 3.2, prio: 2.2,
+        label: hi ? '🚆 उतरो · E — Train se utro' : '🚆 Get down · E — alight here',
+        sub: hi ? 'ट्रैक किनारे उतरोगे' : 'Step down by the tracks',
+        action: () => this.alightTrain(),
+      });
+      return out;
+    }
+    if (pl.inside || g.vehicleSys.driving || this.ride) return out;
     const mins = p.clock.minutes;
     // public building doors
     for (const b of PUBLIC_BUILDINGS) {
@@ -756,6 +955,13 @@ export class LifeSystem {
     });
     tr('fitness', this.training.fitness, hi ? '🏃 मैदान फिटनेस ड्रिल (मुफ़्त)' : '🏃 Maidan fitness drill (free)');
     tr('combat', this.training.combat, hi ? '🥊 अखाड़ा दंगल · लड़ाई अभ्यास ₹100' : '🥊 Akhara sparring · combat practice ₹100');
+    // Patna Junction platform: board a real running train
+    out.push({
+      kind: 'life', id: 'train_board', x: -1254, z: 1097, radius: 9.0, prio: 1.65,
+      label: hi ? '🚆 ट्रेन में सफ़र करो · ₹60' : '🚆 Ride the train · ₹60',
+      sub: hi ? 'प्लेटफ़ॉर्म से चढ़ो · E से उतरो' : 'Board from the platform · E to alight',
+      action: () => this.boardTrain(),
+    });
     return out;
   }
 }

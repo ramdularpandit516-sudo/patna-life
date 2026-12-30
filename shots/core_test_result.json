@@ -70,7 +70,7 @@
   {
    "name": "item use from Bag restores energy & consumes item",
    "ok": true,
-   "extra": "[50.389999999999986, 64.71499999999997, 2, 1]"
+   "extra": "[50.454999999999984, 64.64999999999998, 2, 1]"
   },
   {
    "name": "F enters nearest parked vehicle",
@@ -80,7 +80,7 @@
   {
    "name": "holding W accelerates the vehicle & burns fuel",
    "ok": true,
-   "extra": "{'speed': 1.1032735607185187, 'fuel': 99.99365301578888, 'x': -615.2326759208789, 'z': -359.1065258786264}"
+   "extra": "{'speed': 1.6271258418870926, 'fuel': 99.99138976060169, 'x': -615.0228677664128, 'z': -359.1901322565889}"
   },
   {
    "name": "F exits the vehicle",
@@ -100,7 +100,7 @@
   {
    "name": "sleep in bed advances to next day and restores energy",
    "ok": true,
-   "extra": "[1, 2, 67.39813499999892, 100, 360.15999999999997]"
+   "extra": "[1, 2, 67.37259000000084, 100, 360.15999999999997]"
   },
   {
    "name": "weather switches to rain",

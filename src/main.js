@@ -45,6 +45,39 @@ const REASON_TEXT = {
 
 const PEER_COLORS = ['#7ad9ff', '#ffb86b', '#9df08a', '#ff9bcb', '#c9a7ff', '#ffe27a'];
 
+// Recorded Gemini TTS clips that exist on disk (media/voice/). Add an id here when
+// tools/tts_voices.py generates it successfully; everyone else uses browser Hindi TTS.
+const VOICE_CLIPS = new Set(['ramu', 'litti_bhaiya', 'grocery_bhai']);
+
+// Hinglish voice lines per character (browser TTS fallback when a recorded clip is missing)
+const VOICE_LINES = {
+  ramu: 'Arre aao beta, baitho! Cutting chai banata hoon, adrak wala. Patna aake chai nahi piya to kya piya!',
+  litti_bhaiya: 'Litti chokha khaoge? Garam litti, baingan chokha aur nimbu! Ek plate mein pet bhar jayega!',
+  grocery_bhai: 'Kaun si cheez chahiye bhaiya? Atta, dal, sab milega. Udhaar khata mein likh deta hoon.',
+  medical_didi: 'Namaste! Dawai time par lena, aur neend poori karna. Sehat ka dhyan rakho.',
+  fashion_didi: 'Aaiye aaiye, naya saree collection aaya hai! Shaadi ke liye? Ye wala dekho, rang to dekho!',
+  electronics_bhaiya: 'Mobile lena hai? Naya model, full warranty ke saath. Daam bilkul sahi lagaunga!',
+  showroom_ji: 'Namaste ji, showroom mein swagat hai. Kaunsi gaadi dekhni hai aapko? Test drive bhi milegi.',
+  property_ji: 'Dekho beta, Patna mein zameen kabhi ghaate mein nahi jaati. Kankarbagh mein ek plot dikhata hoon.',
+  auto_bhai: 'Bhaiya, baith jao! Meter se chalenge, dhoka nahi. Kahan jaana hai? Junction? Boring Road?',
+  mechanic_bhai: 'Gaadi band ho gayi? Leke aao, abhi theek kar dunga. Plug, tyre, sab dekhta hoon!',
+  doctor_madam: 'Namaste. Ghabrao mat, ilaaj ho jayega. Paani khoob piyo, aur check-up ke liye time par aana.',
+  professor: 'Padhai hi jeevan hai beta. Patna College ke darwaze sabke liye khule hain, bas mehnat chahiye.',
+  teacher_madam: 'Bahut achha, shabash! Padho likho aage badho, yahi Maa Saraswati ka aashirwad hai.',
+  thana_incharge: 'Ruko! Kaun ho tum? Sheher mein kanoon ka raj hai. Galat kaam kiya to FIR pakka hogi!',
+  baba: 'Jai Ganga maiya... subah ki hawa, shaam ki aarti. Zindagi yahin behti hai beta.',
+  sardar: 'Waheguru ji ka khalsa! Langar mein prasad lo, koi bhookha nahi soyega yahan.',
+  hr_neha: 'Hello, welcome to Patna Techworks. Confidence rakho, interview ho jayega.',
+  maa: 'Beta, haath dho ke kha lo. Ghar ka khana kha ke dekho, sehat kitni achhi rahegi!',
+  papa: 'Kaam dhyan se karo beta. Paisa zaroori hai, magar imaandari sabse badi hai.',
+  announce: 'Yatriyon dhyan dein. Patna Junction se chalne wali train platform par aa gayi hai.',
+  police: 'Ruko! Police! Ruk jao warna pakde jaoge!',
+  amb1: 'Kya haal hai bhai? Maidan mein cricket ho raha hai, chalke dekhein?',
+  amb2: 'Haha, ye Patna ki hawa hi alag hai! Shaam ko Marine Drive chalte hain.',
+  amb3: 'Arre beta, subah ki sair sehat ke liye sabse achhi. Roz aaya karo maidan.',
+  amb4: 'Exam ki tension hai yaar... par chai pee lo, dimaag khul jayega!',
+};
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -611,9 +644,39 @@ class Game {
     return this.applyAction({ type: 'use', itemId });
   }
 
+  playVoice(name, volume = 0.9) {
+    // Recorded Gemini TTS clips in media/voice/ (tools/tts_voices.py). Names NOT in
+    // VOICE_CLIPS have no recording yet, so they use the browser Hindi voice directly
+    // (loading a missing .wav would just log a 404).
+    if (!VOICE_CLIPS.has(name)) { this._speakLine(name); return null; }
+    try {
+      const a = new Audio(`media/voice/${name}.wav`);
+      a.volume = volume;
+      a.addEventListener('error', () => this._speakLine(name), { once: true });
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => this._speakLine(name));
+      return a;
+    } catch { this._speakLine(name); return null; }
+  }
+
+  _speakLine(name) {
+    const text = VOICE_LINES[name];
+    if (!text || !('speechSynthesis' in window)) return;
+    try {
+      window.__voiceFallback = name;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'hi-IN'; u.rate = 1.0; u.pitch = 1.0;
+      const v = window.speechSynthesis.getVoices().find((x) => /hindi|hi[-_]/i.test(x.lang || '') || /hindi/i.test(x.name || ''));
+      if (v) u.voice = v;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch { /* voice is best-effort */ }
+  }
+
   talkToNpc(id) {
     const npc = NPC_BY_ID[id]; if (!npc) return;
     this.audio.click();
+    this.playVoice(id);
     if (this.profile) this.profile.stats.chats = (this.profile.stats.chats || 0) + 1;
     this.ui.openDialogue(id);
     this._saveSoon();
@@ -1056,7 +1119,7 @@ class Game {
       }
       if (!vs.driving) {
         for (const it of this.npcs.namedInteractables(mins)) {
-          items.push({ ...it, label: L(it.label), sub: T('talk'), prio: 1.6 });
+          items.push({ ...it, label: L(it.label), sub: T('talk') + (this.lang === 'hi' ? ' · घूँसा (R)' : ' · Punch (R)'), prio: 1.6 });
         }
         for (const it of this._shopInteractables()) items.push(it);
         for (const it of this._propertyInteractables()) items.push(it);
@@ -1075,8 +1138,8 @@ class Game {
         const amb = this.npcs.nearestAmbient(px, pz, 2.5);
         if (amb) {
           items.push({
-            kind: 'ambient', x: amb.x, z: amb.z, radius: 2.5, prio: 0.2,
-            label: amb.name, sub: this.lang === 'hi' ? 'नमस्ते कहो' : 'Say hello',
+            kind: 'ambient', x: amb.x, z: amb.z, radius: 2.6, prio: 1.0,
+            label: amb.name, sub: this.lang === 'hi' ? 'बात करो (E) · घूँसा (R)' : 'Talk (E) · Punch (R)',
             action: () => this._greetAmbient(amb),
           });
         }
@@ -1099,6 +1162,7 @@ class Game {
     if (now < (this._greetAt || 0)) return;
     this._greetAt = now + 1600;
     this.audio.click();
+    this.playVoice('amb' + (1 + Math.floor(Math.random() * 4)), 0.75);
     this.toast(`${a.name} (${a.role}): ${L(a.line)}`, '', 3800);
     if (this.profile) {
       this.profile.stats.chats = (this.profile.stats.chats || 0) + 1;
@@ -1233,6 +1297,12 @@ class Game {
         e.preventDefault();
         if (!ui.overlayOpen()) { if (!this.cinematic) ui.openPhone('map'); }
         else if (ui.overlay.type === 'phone' && ui.phoneTab === 'map') ui.closeOverlay();
+        return;
+      }
+      if (code === 'KeyI') {
+        e.preventDefault();
+        if (ui.overlayOpen()) { if (ui.overlay.type === 'phone' && ui.phoneTab === 'bag') ui.closeOverlay(); }
+        else if (!this.cinematic) ui.openPhone('bag');
         return;
       }
       if (ui.overlayOpen()) return;

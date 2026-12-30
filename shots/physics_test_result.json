@@ -22,7 +22,7 @@
  {
   "name": "trains exist on real rail lines (>=5)",
   "ok": true,
-  "extra": "{'s': 109.13620967394168, 'len': 707.547082359826, 'dir': 1, 'cars': 6}"
+  "extra": "{'s': 108.91529566040234, 'len': 707.547082359826, 'dir': 1, 'cars': 6}"
  },
  {
   "name": "no stall centre inside a carriageway",
@@ -52,12 +52,12 @@
  {
   "name": "trains are moving along the tracks",
   "ok": true,
-  "extra": "[[109.13620967394168, 259.1495638693788, 342.85395896734553], [113.12578114806168, 255.10274986337066, 346.9261641577061]]"
+  "extra": "[[108.91529566040234, 259.20188239091624, 342.48015855639], [112.61640378059789, 255.21925948546811, 346.0607038985449]]"
  },
  {
   "name": "found an open driving corridor",
   "ok": true,
-  "extra": "{'x': -1213.8510597005557, 'z': -536.7505389999098}"
+  "extra": "{'x': -1294.887628369645, 'z': -439.9799942332418}"
  },
  {
   "name": "F enters the scooter from open ground",
@@ -72,37 +72,37 @@
  {
   "name": "holding W reaches real road speed (scooter > 5 m/s)",
   "ok": true,
-  "extra": "{'h': -2.3622567338605727, 'speed': 7.13295969961579, 'x': -1218.715089064601, 'z': -536.415235894146, 'damage': 0}"
+  "extra": "{'h': -2.1853628531747855, 'speed': 6.763162553506111, 'x': -1299.250348218441, 'z': -439.13726634420055, 'damage': 0}"
  },
  {
   "name": "D / ArrowRight steers screen-right (heading decreases)",
   "ok": true,
-  "extra": "[0, -2.3622567338605727]"
+  "extra": "[0, -2.1853628531747855]"
  },
  {
   "name": "A / ArrowLeft steers screen-left (heading increases)",
   "ok": true,
-  "extra": "[0, 2.1523828398486544, 8.619704759113974]"
+  "extra": "[0, 1.9830500962517759, 8.301872311050756]"
  },
  {
   "name": "F exits and player avatar returns to foot group",
   "ok": true,
-  "extra": "{'driving': False, 'plParent': True, 'v': {'x': -1206.1347445178164, 'z': -535.7257107359654, 'h': 2.278227932236436, 'hw': 0.42, 'hl': 0.95}}"
+  "extra": "{'driving': False, 'plParent': True, 'v': {'x': -1288.4194306056438, 'z': -437.86080631096235, 'h': 2.067928255303164, 'hw': 0.42, 'hl': 0.95}}"
  },
  {
   "name": "on-foot player is blocked by a parked vehicle (never passes through)",
   "ok": true,
-  "extra": "[{'x': -1206.2679970855556, 'z': -536.6227663271405}, {'x': -1206.1347445178164, 'z': -535.7257107359654}, 0.91]"
+  "extra": "[{'x': -1288.4648447320615, 'z': -438.6797262837866}, {'x': -1288.4194306056438, 'z': -437.86080631096235}, 0.82]"
  },
  {
   "name": "on-foot player is blocked by an NPC (never passes through)",
   "ok": true,
-  "extra": "[{'x': -641.3887134982008, 'z': -310.96802354602926}, {'x': -641.3887134982008, 'z': -310.38749700512756}, 0.58]"
+  "extra": "[{'x': -641.4464235388839, 'z': -310.2751089004062}, {'x': -641.4464235388839, 'z': -309.6960726544478}, 0.58]"
  },
  {
   "name": "driving vehicle collides with another vehicle and stops short",
   "ok": true,
-  "extra": "{'vz': -527.1881453058061, 'speed': -0.09670008294621509, 'damage': 5.4732828420343695, 'az': -524.7505389999098, 'ax': -1213.8510597005557}"
+  "extra": "{'vz': -430.4266710069184, 'speed': -0.09070467780354975, 'damage': 5.4732828420343695, 'az': -427.9799942332418, 'ax': -1294.887628369645}"
  },
  {
   "name": "ambient traffic brakes and stops for the player ahead",

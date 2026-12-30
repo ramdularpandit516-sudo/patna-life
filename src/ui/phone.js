@@ -190,6 +190,16 @@ export function mapPage(g) {
   html += `<div class="map-canvas-wrap"><canvas id="worldmap" width="900" height="740"></canvas><div class="map-caption">${t('osmAttrib')}</div></div>`;
   html += `<div class="sec-title" style="margin-top:12px">${tx('discovered')} <small>${(p.seenLandmarks || []).length}/${LANDMARKS.length}</small></div>`;
   const v = g.vehicleSys?.driving; const px = v ? v.x : g.player.x, pz = v ? v.z : g.player.z;
+  // always-visible quick pins for the places everyone asks for
+  const favs = ['patna_junction', 'gandhi_maidan', 'pmch', 'patna_sahib', 'golghar'];
+  const favList = LANDMARKS.filter((lm) => favs.includes(lm.id));
+  if (favList.length) {
+    html += `<div class="sec-title" style="margin-top:10px">${g.lang === 'hi' ? '⭐ जल्दी पिन करो' : '⭐ Quick pins'}</div>`;
+    for (const lm of favList) {
+      const d = Math.hypot(px - lm.pos[0], pz - lm.pos[1]);
+      html += `<div class="item-row" style="padding:7px 9px"><div class="ico" style="width:30px;height:30px;font-size:15px">📍</div><div class="grow"><div class="nm" style="font-size:13px">${esc(L(lm.name))}</div><div class="sub">${fmtDist(d)}</div></div><button class="btn tiny" data-act="pin-landmark" data-id="${lm.id}">📍 ${tx('pin')}</button></div>`;
+    }
+  }
   const list = LANDMARKS.map((lm) => ({ lm, d: Math.hypot(px - lm.pos[0], pz - lm.pos[1]) })).sort((a, b) => a.d - b.d).slice(0, 8);
   for (const { lm, d } of list) {
     const seen = p.seenLandmarks.includes(lm.id);

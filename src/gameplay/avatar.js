@@ -103,6 +103,12 @@ export function buildHumanoid(spec = {}) {
   const body = new THREE.Mesh(merge(bodyParts), MATERIAL);
   g.add(body);
 
+  // soft contact shadow grounds every figure (also merged into static crowd figures)
+  const shadowGeo = tint(new THREE.CircleGeometry(0.46, 14).rotateX(-Math.PI / 2).translate(0, 0.025, 0), '#2e2c24');
+  const shadow = new THREE.Mesh(shadowGeo, MATERIAL);
+  shadow.scale.set(1, 1, 1.25);
+  g.add(shadow);
+
   // ---- limbs (pivot at joint) ----
   const mkLeg = (side) => {
     const parts = [

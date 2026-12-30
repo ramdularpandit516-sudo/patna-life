@@ -2,7 +2,7 @@
 // merged roads, buildings with lit windows, parks, water, railways, trees, streetlights.
 import * as THREE from 'three';
 import { pointInPoly, pointAtDistance, polyBBox } from './geo.js';
-import { makeGroundTexture, makeWaterTexture, makeCloudTexture, makeRainTexture, makePuddleTexture, makeGrassTexture, makeRoofTexture, makeAsphaltTexture, makeConcreteTexture } from './textures.js';
+import { makeGroundTexture, makeWaterTexture, makeCloudTexture, makeRainTexture, makePuddleTexture, makeGrassTexture, makeRoofTexture, makeAsphaltTexture, makeConcreteTexture, makeLeafTexture } from './textures.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeWindowTextures, makeGlowTexture } from './signs.js';
 import { buildHeroes, HERO_ZONES } from './heroes.js';
@@ -743,7 +743,13 @@ export function buildWorld(scene, data, geo, opts = {}) {
       }
       folGeo.computeVertexNormals();
     }
-    treeFoliageMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    // leaf texture on the lobes too (transparent gaps read as dark leaf shadow) + crossed leaf cards in the canopy
+    const leafTex = makeLeafTexture();
+    treeFoliageMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: leafTex, flatShading: true });
+    const leafMat = new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.42, side: THREE.DoubleSide });
+    const lp1 = new THREE.PlaneGeometry(2.5, 1.8);
+    const lp2 = lp1.clone(); lp2.rotateY(Math.PI / 2);
+    const leafGeo = mergeGeometries([lp1, lp2]);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     const c = new THREE.Color();
     const greens = ['#3f7a38', '#4c8a3f', '#356b34', '#598f43', '#437c3a', '#2f6333', '#477f42'];
@@ -753,15 +759,20 @@ export function buildWorld(scene, data, geo, opts = {}) {
       const [x, z, s] = treePos[i];
       const key = cellKey(x, z, 320);
       let b = tbuckets.get(key);
-      if (!b) { b = { t: [], f: [], f2: [], f3: [], c1: [], c2: [], c3: [] }; tbuckets.set(key, b); }
+      if (!b) { b = { t: [], f: [], f2: [], f3: [], lf: [], c1: [], c2: [], c3: [] }; tbuckets.set(key, b); }
       const trunkH = (2.3 + R() * 1.5) * s;
       pos.set(x, 0.06, z); scl.set(s, trunkH, s); q.identity(); m.compose(pos, q, scl); b.t.push(m.clone());
-      const r = (1.75 + R() * 0.95) * s;
+      const r = (1.75 + R() * 0.95) * s * 0.86;
       const jx = (R() - 0.5) * 0.4, jz = (R() - 0.5) * 0.4;
       pos.set(x + jx, trunkH + r * 0.55, z + jz);
       scl.set(r * (0.98 + R() * 0.24), r * (0.82 + R() * 0.28) * 0.86, r * (0.98 + R() * 0.24));
       q.setFromAxisAngle(new THREE.Vector3(0.22, 0.6, 0.16).normalize(), R() * 6.28);
       m.compose(pos, q, scl); b.f.push(m.clone());
+      // leaf cards at the same canopy centre, slightly larger than the inner lobes
+      pos.set(x + jx, trunkH + r * 0.55, z + jz);
+      scl.set(r * 1.35, r * 1.05, r * 1.35);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28);
+      m.compose(pos, q, scl); b.lf.push(m.clone());
       // second lobe bulging out to one side for a fuller, less lollipop-like canopy
       const ang = R() * 6.28, r2 = r * (0.56 + R() * 0.16);
       pos.set(x + jx + Math.cos(ang) * r * 0.74, trunkH + r * (0.38 + R() * 0.22), z + jz + Math.sin(ang) * r * 0.74);
@@ -786,16 +797,17 @@ export function buildWorld(scene, data, geo, opts = {}) {
       const fol = new THREE.InstancedMesh(folGeo, treeFoliageMat, n);
       const fol2 = new THREE.InstancedMesh(folGeo, treeFoliageMat, n);
       const fol3 = new THREE.InstancedMesh(folGeo, treeFoliageMat, n);
+      const leaf = new THREE.InstancedMesh(leafGeo, leafMat, n);
       for (let i = 0; i < n; i++) {
-        trunks.setMatrixAt(i, b.t[i]); fol.setMatrixAt(i, b.f[i]); fol2.setMatrixAt(i, b.f2[i]); fol3.setMatrixAt(i, b.f3[i]);
+        trunks.setMatrixAt(i, b.t[i]); fol.setMatrixAt(i, b.f[i]); fol2.setMatrixAt(i, b.f2[i]); fol3.setMatrixAt(i, b.f3[i]); leaf.setMatrixAt(i, b.lf[i]);
         fol.setColorAt(i, b.c1[i]); fol2.setColorAt(i, b.c2[i]); fol3.setColorAt(i, b.c3[i]);
       }
-      trunks.instanceMatrix.needsUpdate = true; fol.instanceMatrix.needsUpdate = true; fol2.instanceMatrix.needsUpdate = true; fol3.instanceMatrix.needsUpdate = true;
+      trunks.instanceMatrix.needsUpdate = true; fol.instanceMatrix.needsUpdate = true; fol2.instanceMatrix.needsUpdate = true; fol3.instanceMatrix.needsUpdate = true; leaf.instanceMatrix.needsUpdate = true;
       if (fol.instanceColor) fol.instanceColor.needsUpdate = true;
       if (fol2.instanceColor) fol2.instanceColor.needsUpdate = true;
       if (fol3.instanceColor) fol3.instanceColor.needsUpdate = true;
-      trunks.computeBoundingSphere(); fol.computeBoundingSphere(); fol2.computeBoundingSphere(); fol3.computeBoundingSphere();
-      group.add(trunks, fol, fol2, fol3);
+      trunks.computeBoundingSphere(); fol.computeBoundingSphere(); fol2.computeBoundingSphere(); fol3.computeBoundingSphere(); leaf.computeBoundingSphere();
+      group.add(trunks, fol, fol2, fol3, leaf);
     }
     // soft blob shadows under the trees keep them planted on the ground
     if (treePos.length && makeShadowMesh) {

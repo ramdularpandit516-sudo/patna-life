@@ -12,7 +12,7 @@ SPOTS = [
     # name, x, z, heading, camYaw, pitch, hour, weather
     ("spawn", -610, -365, 0.45, 0.45, 0.18, 8.2, "sunny"),
     ("chai_stall", -595, -296, 2.4, 2.4, 0.12, 8.5, "sunny"),
-    ("fraser_road", -900, -140, 1.57, 1.57, 0.12, 17.6, "sunny"),
+    ("fraser_road", -940, -112, 1.35, 1.35, 0.12, 17.6, "sunny"),
     ("golghar", -1085, -790, 0.6, 0.6, 0.15, 10.0, "sunny"),
     ("junction", -1265, 1075, 0.3, 0.3, 0.12, 18.0, "cloudy"),
     ("sahib", 8005, 1765, 0.4, 0.4, 0.1, 9.5, "sunny"),

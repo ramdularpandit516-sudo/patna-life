@@ -434,6 +434,12 @@ export class InteriorSystem {
     add('computer', 2.05, -2.95, 1.35, T('useComputer'), () => { g.useComputer(); });
     add('cupboard', 3.35, 1.25, 1.35, T('useCupboard'), () => g.openStorage());
     add('kitchen', -3.1, 1.55, 1.45, T('cook'), () => g.cookFood());
+    // family at home: Maa in the kitchen corner, Papa by the TV
+    if (g.life) {
+      const hi = g.lang === 'hi';
+      add('maa', -2.55, 2.05, 1.7, hi ? '👩 माँ से बात करो · घर का खाना' : '👩 Talk to Maa · home food', () => g.life.familyTalk('maa'));
+      add('papa', -1.15, -2.35, 1.7, hi ? '👨 पापा से बात करो' : '👨 Talk to Papa', () => g.life.familyTalk('papa'));
+    }
     for (const sp of (this.sitSpots || [])) {
       add('sit_' + sp.label, sp.x, sp.z, 1.05, T('toggleSit'), () => g.sitDown(sp.x, sp.z, sp.h, sp.label));
     }

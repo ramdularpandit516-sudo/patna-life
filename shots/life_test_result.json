@@ -70,7 +70,7 @@
   {
    "name": "ride started on road path",
    "ok": true,
-   "extra": "{'n': 3, 'total': 97.50340465434181, 'paused': True, 'speed': 0.8400000000000001}"
+   "extra": "{'n': 3, 'total': 97.50340465434181, 'paused': True, 'speed': 1.2600000000000002}"
   },
   {
    "name": "fare deducted",
@@ -135,7 +135,7 @@
   {
    "name": "office shift started from interview",
    "ok": true,
-   "extra": "{'jobId': 'office_associate', 'step': 0, 'lastAt': 0, 'startedAt': 1798612600037, 'stage': 'start', 'target': 0, 'earned': 0, 'stepsLog': []}"
+   "extra": "{'jobId': 'office_associate', 'step': 0, 'lastAt': 0, 'startedAt': 1798618040699, 'stage': 'start', 'target': 0, 'earned': 0, 'stepsLog': []}"
   },
   {
    "name": "office shift completed & paid",
@@ -195,7 +195,7 @@
   {
    "name": "shopkeeper dialogue prompt",
    "ok": true,
-   "extra": "Ramu Chaiwala | Talk"
+   "extra": "Ramu Chaiwala | Talk · Punch (R)"
   },
   {
    "name": "theft option present",
@@ -220,7 +220,7 @@
   {
    "name": "jail gate locked prompt",
    "ok": true,
-   "extra": "Gate locked · 29s left | "
+   "extra": "Gate locked · 30s left | "
   },
   {
    "name": "cannot walk out before sentence/bail",

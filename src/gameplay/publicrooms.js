@@ -187,6 +187,10 @@ export function buildPublicRoom(sys, b, origin) {
     box(1.3, 0.5, 0.06, M('#e6a23a'), 6.9, 1.85, 3.95);
     box(1.2, 0.06, 0.5, M('#e6a23a'), 6.9, 2.1, 3.9);
     spot('tea', 5.9, 2.5, 2.1);
+    // train boarding gate: big departure board by the counter
+    box(0.06, 1.7, 3.4, M('#20303f'), -5.8, 2.0, 1.2);
+    box(0.05, 1.45, 3.1, M('#f2c230'), -5.76, 2.0, 1.2);
+    spot('train', -5.0, 1.2, 2.2);
     // pillars
     for (const px of [-0.15]) { box(0.5, H, 0.5, M('#e0d2b6'), px, H / 2, 2.0); block(px, 2.0, 0.3, 0.3); }
     plant(-7.2, 3.9); plant(7.3, -4.4);

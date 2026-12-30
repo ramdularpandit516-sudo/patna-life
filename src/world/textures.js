@@ -107,6 +107,32 @@ export function makeConcreteTexture() {
   return t;
 }
 
+/** Leaf-cluster cards for tree canopies: transparent background, alphaTest material. */
+export function makeLeafTexture() {
+  const S = 256;
+  const c = canvas(S, S), x = c.getContext('2d');
+  const r = rng(113);
+  const greens = ['#3d7a34', '#4c8a3f', '#5da34a', '#2f6333', '#6aa84f', '#57963f'];
+  for (let i = 0; i < 520; i++) {
+    // denser toward the centre of the card
+    const a = r() * 6.283, rad = Math.pow(r(), 0.6) * S * 0.46;
+    const px = S / 2 + Math.cos(a) * rad, py = S / 2 + Math.sin(a) * rad * 0.82;
+    const len = 7 + r() * 13, wid = len * (0.32 + r() * 0.2);
+    x.save(); x.translate(px, py); x.rotate(r() * 6.283);
+    x.fillStyle = greens[Math.floor(r() * greens.length)];
+    x.globalAlpha = 0.82 + r() * 0.18;
+    x.beginPath(); x.ellipse(0, 0, len / 2, wid / 2, 0, 0, 6.283); x.fill();
+    x.globalAlpha = 0.5; x.strokeStyle = 'rgba(24,52,20,0.6)'; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(-len / 2, 0); x.lineTo(len / 2, 0); x.stroke();
+    x.restore();
+  }
+  x.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 /** Lawn / park grass, seamless, tiles every ~8 m. Bright enough that vertex colours can tint it. */
 export function makeGrassTexture() {
   const S = 512;

@@ -31326,6 +31326,38 @@ void main() {
     t2.anisotropy = 8;
     return t2;
   }
+  function makeLeafTexture() {
+    const S = 256;
+    const c = canvas(S, S), x = c.getContext("2d");
+    const r = rng(113);
+    const greens = ["#3d7a34", "#4c8a3f", "#5da34a", "#2f6333", "#6aa84f", "#57963f"];
+    for (let i = 0; i < 520; i++) {
+      const a = r() * 6.283, rad = Math.pow(r(), 0.6) * S * 0.46;
+      const px = S / 2 + Math.cos(a) * rad, py = S / 2 + Math.sin(a) * rad * 0.82;
+      const len = 7 + r() * 13, wid = len * (0.32 + r() * 0.2);
+      x.save();
+      x.translate(px, py);
+      x.rotate(r() * 6.283);
+      x.fillStyle = greens[Math.floor(r() * greens.length)];
+      x.globalAlpha = 0.82 + r() * 0.18;
+      x.beginPath();
+      x.ellipse(0, 0, len / 2, wid / 2, 0, 0, 6.283);
+      x.fill();
+      x.globalAlpha = 0.5;
+      x.strokeStyle = "rgba(24,52,20,0.6)";
+      x.lineWidth = 1;
+      x.beginPath();
+      x.moveTo(-len / 2, 0);
+      x.lineTo(len / 2, 0);
+      x.stroke();
+      x.restore();
+    }
+    x.globalAlpha = 1;
+    const t2 = new CanvasTexture(c);
+    t2.colorSpace = SRGBColorSpace;
+    t2.anisotropy = 4;
+    return t2;
+  }
   function makeGrassTexture() {
     const S = 512;
     const c = canvas(S, S), x = c.getContext("2d");
@@ -36735,6 +36767,7 @@ void main() {
         if (KEEP_CLEAR.some((k) => Math.hypot(x - k[0], z - k[1]) < 1.8)) return false;
         if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1)) return false;
         placed.push([x, z]);
+        geo.addBlocker(x, z, 0.36);
         shadowItems.push({ x, z, rx: 0.46, rz: 0.5, rot: heading });
         let kd = kind;
         if (kind === "sahib") kd = R() < 0.5 ? "sardar" : R() < 0.5 ? "m" : "f";
@@ -36866,6 +36899,49 @@ void main() {
       }
       stats.cows = cows;
       stats.dogs = dogs;
+    }
+    {
+      const MZ = -140, MX0 = -980, MX1 = -560, STEP = 28;
+      const pierCols = ["#b8b4aa", "#beb9ae", "#b2aea3"];
+      let pi = 0;
+      for (let x = MX0; x <= MX1; x += STEP, pi++) {
+        plain.box(x, 4.3, MZ, 1.55, 8.6, 1.55, 0, pierCols[pi % 3], { top: 1.04, noBottom: true });
+        plain.box(x, 8.95, MZ, 2.1, 0.75, 7.8, 0, "#cdc8bb", { top: 1.05 });
+        plain.box(x, 0.35, MZ, 2.5, 0.7, 2.5, 0, "#9d998e", { top: 1.05 });
+        geo.addBlocker(x, MZ, 1.15);
+        for (const [bx, bz, sx, sz] of [[x, MZ - 2.1, 3.6, 0.18], [x, MZ + 2.1, 3.6, 0.18], [x - 1.8, MZ, 0.18, 4.2], [x + 1.8, MZ, 0.18, 4.2]]) {
+          plain.box(bx, 0.55, bz, sx, 1.05, sz, 0, "#e8641e", { top: 1.05, noBottom: true });
+          plain.box(bx, 1.02, bz, sx, 0.12, sz === 0.18 ? 0.22 : sz, 0, "#f2ede2", { top: 1.1 });
+        }
+        if (pi < 6) {
+          plain.box(x + STEP / 2, 9.75, MZ, STEP - 0.4, 0.85, 2.5, 0, "#c4bfb2", { top: 1.05 });
+          plain.box(x + STEP / 2, 10.35, MZ - 1.35, STEP - 0.4, 0.55, 0.22, 0, "#b5b0a3");
+          plain.box(x + STEP / 2, 10.35, MZ + 1.35, STEP - 0.4, 0.55, 0.22, 0, "#b5b0a3");
+        } else if (pi % 2 === 0) {
+          for (const [ox, oz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+            plain.box(x + ox, 9.9, MZ + oz, 0.07, 1.5, 0.07, 0, "#4a4238", { noBottom: true });
+          }
+        }
+      }
+      {
+        const cx = -762, cz = MZ + 7.2, yaw = 0;
+        plain.box(cx - 1.9, 1.1, cz, 0.16, 2.2, 0.16, yaw, "#5d646b");
+        plain.box(cx + 1.9, 1.1, cz, 0.16, 2.2, 0.16, yaw, "#5d646b");
+        const uv = posterAtlas.cellUV(1);
+        const bl = [cx - 2.3, cz + 0.06], br = [cx + 2.3, cz + 0.06];
+        posterB.quad(
+          [bl[0], 1.15, bl[1]],
+          [br[0], 1.15, br[1]],
+          [br[0], 3.15, br[1]],
+          [bl[0], 3.15, bl[1]],
+          [0, 0, 1],
+          [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]],
+          [...white, ...white, ...white, ...white]
+        );
+        geo.addBlocker(cx - 1.9, cz, 0.3);
+        geo.addBlocker(cx + 1.9, cz, 0.3);
+      }
+      stats.metroPiers = pi;
     }
     const plainMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
     const signMat = new MeshLambertMaterial({ map: atlas.texture, vertexColors: true, emissive: new Color("#ffffff"), emissiveMap: atlas.texture, emissiveIntensity: 0, side: DoubleSide });
@@ -37208,6 +37284,7 @@ void main() {
         if (!mid || !isFinite(mid.x)) continue;
         const hw = hotWeight(mid.x, mid.z);
         if (hw < 0.32) continue;
+        if (Math.abs(mid.z + 140) < 14 && mid.x > -1040 && mid.x < -500) continue;
         cands.push({ w, pri: classes[w.c] * hw * (0.55 + R() * 0.6) });
       }
       cands.sort((a, b) => b.pri - a.pri);
@@ -38216,7 +38293,13 @@ void main() {
         }
         folGeo.computeVertexNormals();
       }
-      treeFoliageMat = new MeshLambertMaterial({ color: 16777215, flatShading: true });
+      const leafTex = makeLeafTexture();
+      treeFoliageMat = new MeshLambertMaterial({ color: 16777215, map: leafTex, flatShading: true });
+      const leafMat = new MeshLambertMaterial({ map: leafTex, alphaTest: 0.42, side: DoubleSide });
+      const lp1 = new PlaneGeometry(2.5, 1.8);
+      const lp2 = lp1.clone();
+      lp2.rotateY(Math.PI / 2);
+      const leafGeo = mergeGeometries([lp1, lp2]);
       const m = new Matrix4(), q = new Quaternion(), pos = new Vector3(), scl = new Vector3();
       const c = new Color();
       const greens = ["#3f7a38", "#4c8a3f", "#356b34", "#598f43", "#437c3a", "#2f6333", "#477f42"];
@@ -38226,7 +38309,7 @@ void main() {
         const key = cellKey(x, z, 320);
         let b = tbuckets.get(key);
         if (!b) {
-          b = { t: [], f: [], f2: [], f3: [], c1: [], c2: [], c3: [] };
+          b = { t: [], f: [], f2: [], f3: [], lf: [], c1: [], c2: [], c3: [] };
           tbuckets.set(key, b);
         }
         const trunkH = (2.3 + R() * 1.5) * s;
@@ -38235,13 +38318,18 @@ void main() {
         q.identity();
         m.compose(pos, q, scl);
         b.t.push(m.clone());
-        const r = (1.75 + R() * 0.95) * s;
+        const r = (1.75 + R() * 0.95) * s * 0.86;
         const jx = (R() - 0.5) * 0.4, jz = (R() - 0.5) * 0.4;
         pos.set(x + jx, trunkH + r * 0.55, z + jz);
         scl.set(r * (0.98 + R() * 0.24), r * (0.82 + R() * 0.28) * 0.86, r * (0.98 + R() * 0.24));
         q.setFromAxisAngle(new Vector3(0.22, 0.6, 0.16).normalize(), R() * 6.28);
         m.compose(pos, q, scl);
         b.f.push(m.clone());
+        pos.set(x + jx, trunkH + r * 0.55, z + jz);
+        scl.set(r * 1.35, r * 1.05, r * 1.35);
+        q.setFromAxisAngle(new Vector3(0, 1, 0), R() * 6.28);
+        m.compose(pos, q, scl);
+        b.lf.push(m.clone());
         const ang = R() * 6.28, r2 = r * (0.56 + R() * 0.16);
         pos.set(x + jx + Math.cos(ang) * r * 0.74, trunkH + r * (0.38 + R() * 0.22), z + jz + Math.sin(ang) * r * 0.74);
         scl.set(r2 * 1.08, r2 * 0.86, r2 * 1.08);
@@ -38266,11 +38354,13 @@ void main() {
         const fol = new InstancedMesh(folGeo, treeFoliageMat, n);
         const fol2 = new InstancedMesh(folGeo, treeFoliageMat, n);
         const fol3 = new InstancedMesh(folGeo, treeFoliageMat, n);
+        const leaf = new InstancedMesh(leafGeo, leafMat, n);
         for (let i = 0; i < n; i++) {
           trunks.setMatrixAt(i, b.t[i]);
           fol.setMatrixAt(i, b.f[i]);
           fol2.setMatrixAt(i, b.f2[i]);
           fol3.setMatrixAt(i, b.f3[i]);
+          leaf.setMatrixAt(i, b.lf[i]);
           fol.setColorAt(i, b.c1[i]);
           fol2.setColorAt(i, b.c2[i]);
           fol3.setColorAt(i, b.c3[i]);
@@ -38279,6 +38369,7 @@ void main() {
         fol.instanceMatrix.needsUpdate = true;
         fol2.instanceMatrix.needsUpdate = true;
         fol3.instanceMatrix.needsUpdate = true;
+        leaf.instanceMatrix.needsUpdate = true;
         if (fol.instanceColor) fol.instanceColor.needsUpdate = true;
         if (fol2.instanceColor) fol2.instanceColor.needsUpdate = true;
         if (fol3.instanceColor) fol3.instanceColor.needsUpdate = true;
@@ -38286,7 +38377,8 @@ void main() {
         fol.computeBoundingSphere();
         fol2.computeBoundingSphere();
         fol3.computeBoundingSphere();
-        group.add(trunks, fol, fol2, fol3);
+        leaf.computeBoundingSphere();
+        group.add(trunks, fol, fol2, fol3, leaf);
       }
       if (treePos.length && makeShadowMesh) {
         const ts = makeShadowMesh(treePos.map(([x, z, sc]) => ({ x, z, rx: 1.9 * sc, rz: 1.9 * sc, rot: 0 })), 0.041, 1);
@@ -38793,6 +38885,10 @@ void main() {
     if (s.beard) bodyParts.push(sph(0.1, 0, 1.64, 0.07, s.hair, 1.05, 0.8, 0.7, 7));
     const body = new Mesh(merge(bodyParts), MATERIAL);
     g.add(body);
+    const shadowGeo = tint(new CircleGeometry(0.46, 14).rotateX(-Math.PI / 2).translate(0, 0.025, 0), "#2e2c24");
+    const shadow = new Mesh(shadowGeo, MATERIAL);
+    shadow.scale.set(1, 1, 1.25);
+    g.add(shadow);
     const mkLeg = (side) => {
       const parts = [
         tint(new CylinderGeometry(0.088, 0.064, 0.88, 8).scale(1.02, 1, 1.18).translate(0, -0.44, 0), pant),
@@ -40455,6 +40551,9 @@ void main() {
       box2(1.3, 0.5, 0.06, M("#e6a23a"), 6.9, 1.85, 3.95);
       box2(1.2, 0.06, 0.5, M("#e6a23a"), 6.9, 2.1, 3.9);
       spot("tea", 5.9, 2.5, 2.1);
+      box2(0.06, 1.7, 3.4, M("#20303f"), -5.8, 2, 1.2);
+      box2(0.05, 1.45, 3.1, M("#f2c230"), -5.76, 2, 1.2);
+      spot("train", -5, 1.2, 2.2);
       for (const px of [-0.15]) {
         box2(0.5, H, 0.5, M("#e0d2b6"), px, H / 2, 2);
         block(px, 2, 0.3, 0.3);
@@ -41290,6 +41389,11 @@ void main() {
       });
       add("cupboard", 3.35, 1.25, 1.35, T2("useCupboard"), () => g.openStorage());
       add("kitchen", -3.1, 1.55, 1.45, T2("cook"), () => g.cookFood());
+      if (g.life) {
+        const hi = g.lang === "hi";
+        add("maa", -2.55, 2.05, 1.7, hi ? "\u{1F469} \u092E\u093E\u0901 \u0938\u0947 \u092C\u093E\u0924 \u0915\u0930\u094B \xB7 \u0918\u0930 \u0915\u093E \u0916\u093E\u0928\u093E" : "\u{1F469} Talk to Maa \xB7 home food", () => g.life.familyTalk("maa"));
+        add("papa", -1.15, -2.35, 1.7, hi ? "\u{1F468} \u092A\u093E\u092A\u093E \u0938\u0947 \u092C\u093E\u0924 \u0915\u0930\u094B" : "\u{1F468} Talk to Papa", () => g.life.familyTalk("papa"));
+      }
       for (const sp of this.sitSpots || []) {
         add("sit_" + sp.label, sp.x, sp.z, 1.05, T2("toggleSit"), () => g.sitDown(sp.x, sp.z, sp.h, sp.label));
       }
@@ -41975,6 +42079,13 @@ void main() {
       this._storyT = 0;
       this._arresting = 0;
       this._arrestWarnAt = 0;
+      this.trainRide = null;
+      this._cop = null;
+      this._copCatch = 0;
+      this._copWarnAt = 0;
+      this._parentsKey = null;
+      this._maa = null;
+      this._papa = null;
       this._lastDone = -1;
       this.training = {};
       this.doors = {};
@@ -42443,6 +42554,7 @@ void main() {
           const r = g.applyAction({ type: "buy", shopId: "chai", itemId: "chai" });
           if (r.ok) this._toast(hi ? "\u0917\u0930\u092E \u091A\u093E\u092F \u092E\u093F\u0932 \u0917\u0908 \u2615" : "Hot chai in hand \u2615", "good");
         } };
+        if (key === "train") return { text: hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u091A\u0922\u093C\u094B \xB7 \u0938\u092B\u093C\u0930 \u20B960 (E \u0938\u0947 \u0909\u0924\u0930\u094B)" : "\u{1F686} Board the train \xB7 \u20B960 journey (E to alight)", fn: () => this.boardTrain() };
       } else if (kind === "police") {
         if (key === "fir") return {
           text: j.wanted > 0 && !j.inJail ? hi ? "FIR / \u0906\u0924\u094D\u092E\u0938\u092E\u0930\u094D\u092A\u0923 \u0915\u0930\u094B (wanted \u2605" + j.wanted + ")" : "File FIR / Surrender (wanted \u2605" + j.wanted + ")" : hi ? "FIR \u0915\u093E\u0909\u0902\u0938\u093F\u0932 \xB7 \u0915\u0947\u0938 \u0915\u0940 \u0938\u094D\u0925\u093F\u0924\u093F" : "FIR counsel \xB7 case status",
@@ -42738,11 +42850,235 @@ void main() {
         }
       } else this._arresting = Math.max(0, this._arresting - dt * 0.5);
     }
+    // ------------------------------------------------------------------ train travel
+    _trainCoachPose(tr, k) {
+      const d0 = tr.s - tr.dir * k * (tr.gap || 16.4);
+      const d = (d0 % tr.len + tr.len) % tr.len;
+      const pt = pointAtDistance(tr.way.p, d);
+      const h = pt.angle + (tr.dir < 0 ? Math.PI : 0);
+      return { x: pt.x, z: pt.z, h, px: Math.cos(h), pz: -Math.sin(h) };
+    }
+    boardTrain() {
+      const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === "hi";
+      if (this.trainRide || this.ride) return;
+      const trains = g.world?.street?.trains || [];
+      if (!trains.length) {
+        this._toast(hi ? "\u091F\u094D\u0930\u0947\u0928 \u0932\u093E\u0907\u0928 \u092A\u0930 \u0915\u094B\u0908 \u091F\u094D\u0930\u0947\u0928 \u0928\u0939\u0940\u0902" : "No train on the line right now", "bad");
+        return;
+      }
+      const r = g.applyAction({ type: "payFare", amount: 60 });
+      if (!r.ok) {
+        g.audio?.error();
+        this._toast(hi ? "\u091F\u093F\u0915\u091F \u0915\u0947 \u092A\u0948\u0938\u0947 \u0928\u0939\u0940\u0902 (\u20B960)" : "Not enough money for the ticket (\u20B960)", "bad", 3200);
+        return;
+      }
+      const S = { x: -1258, z: 1098 };
+      let best = null, bestD = Infinity, bestS = 0;
+      for (const tr of trains) {
+        for (let s = 0; s < tr.len; s += 25) {
+          const pt = pointAtDistance(tr.way.p, s);
+          const d = Math.hypot(pt.x - S.x, pt.z - S.z);
+          if (d < bestD) {
+            bestD = d;
+            best = tr;
+            bestS = s;
+          }
+        }
+      }
+      if (!best) return;
+      best.s = bestS + best.dir * 2 * (best.gap || 16.4);
+      this.trainRide = { tr: best, k: 2, dist: 0, prevMode: pl.mode || "third" };
+      if (pl.inside) g.interior.exit();
+      pl.frozen = true;
+      pl.sitting = false;
+      pl.mode = "first";
+      this._advanceTrainRide(0);
+      g.audio?.bell();
+      g.playVoice?.("announce", 0.85);
+      this._toast(hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u091A\u0932 \u092A\u0921\u093C\u0940! \u0938\u092B\u093C\u0930 \u0915\u093E \u092E\u091C\u093C\u093E \u0932\u094B \u2014 \u0909\u0924\u0930\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F E \u0926\u092C\u093E\u0913" : "\u{1F686} Train rolling! Enjoy the ride \u2014 press E to get down", "good", 4600);
+      g.save();
+    }
+    _advanceTrainRide(dt) {
+      const g = this.game, pl = this._pl;
+      const ride = this.trainRide;
+      if (!ride) return;
+      ride.dist += (ride.tr.speed || 10) * dt;
+      const pose = this._trainCoachPose(ride.tr, ride.k);
+      pl.x = pose.x + pose.px * 2.05;
+      pl.z = pose.z + pose.pz * 2.05;
+      pl.y = 0.32;
+      pl.heading = pose.h;
+      pl.camYaw = pose.h;
+      pl.vy = 0;
+      if (ride.dist > 720) {
+        this._toast(g.lang === "hi" ? "\u{1F689} \u0905\u0917\u0932\u093E \u0938\u094D\u091F\u0947\u0936\u0928 \u0906 \u0917\u092F\u093E \u2014 \u0909\u0924\u0930 \u091C\u093E\u0913!" : "\u{1F689} Next station \u2014 time to alight!", "gold", 4200);
+        this.alightTrain();
+      }
+    }
+    alightTrain() {
+      const g = this.game, pl = this._pl;
+      const ride = this.trainRide;
+      if (!ride) return;
+      const pose = this._trainCoachPose(ride.tr, ride.k);
+      pl.frozen = false;
+      pl.y = 0;
+      pl.teleport(pose.x + pose.px * 3.1, pose.z + pose.pz * 3.1, Math.atan2(pose.px, pose.pz));
+      pl.camYaw = pl.heading;
+      if (ride.prevMode) pl.mode = ride.prevMode;
+      this.trainRide = null;
+      this._toast(g.lang === "hi" ? "\u0909\u0924\u0930 \u0917\u090F \u2014 \u0936\u0941\u092D \u092F\u093E\u0924\u094D\u0930\u093E! \u{1F686}" : "Alighted \u2014 shubh yatra! \u{1F686}", "good", 3e3);
+    }
+    // ------------------------------------------------------------------ chasing police (wanted level)
+    _despawnCop() {
+      if (!this._cop) return;
+      const g = this.game;
+      g.scene.remove(this._cop.group);
+      this._cop = null;
+      this._copCatch = 0;
+    }
+    _spawnCop() {
+      const g = this.game, pl = this._pl;
+      const spot = g.geo.randomOpenNear(pl.x, pl.z, 27, Math.random, 46, true) || [pl.x + 20, pl.z + 14];
+      const avatar = buildHumanoid({
+        gender: "m",
+        skin: "#9a6742",
+        outfit: "#a3915f",
+        pants: "#5a5142",
+        hair: "#15120f",
+        cap: "#26355e",
+        moustache: true,
+        scale: 1.02
+      });
+      const label = makeLabelSprite("", {});
+      label.visible = false;
+      avatar.group.position.set(spot[0], 0, spot[1]);
+      avatar.group.add(label);
+      g.scene.add(avatar.group);
+      this._cop = { avatar, group: avatar.group, label, x: spot[0], z: spot[1], heading: 0 };
+      this._copCatch = 0;
+      const hi = g.lang === "hi";
+      this._toast(hi ? "\u{1F6A8} \u092A\u0941\u0932\u093F\u0938 \u092A\u0940\u091B\u0947 \u092A\u0921\u093C \u0917\u0908 \u0939\u0948 \u2014 \u092D\u093E\u0917\u094B, \u0917\u093E\u0921\u093C\u0940 \u092A\u0915\u0921\u093C\u094B \u092F\u093E \u091B\u0941\u092A \u091C\u093E\u0913!" : "\u{1F6A8} The police are after you \u2014 run, grab a vehicle, or hide indoors!", "bad", 5200);
+      g.audio?.bell();
+      g.playVoice?.("police", 0.8);
+    }
+    _updateCop(dt) {
+      const g = this.game, p = g.profile, pl = this._pl, j = p?.justice;
+      if (!p || !j || j.wanted <= 0 || j.inJail || pl.inside || g.vehicleSys.driving || this.ride || this.trainRide || pl.frozen || g.state !== "playing" || g.cinematic) {
+        if (this._cop) this._despawnCop();
+        return;
+      }
+      if (!this._cop) {
+        this._spawnCop();
+        return;
+      }
+      const cop = this._cop;
+      const dx = pl.x - cop.x, dz = pl.z - cop.z, d = Math.hypot(dx, dz);
+      if (d > 90) {
+        this._despawnCop();
+        this._toast(g.lang === "hi" ? "\u092A\u0941\u0932\u093F\u0938 \u0938\u0947 \u092C\u091A \u0928\u093F\u0915\u0932\u0947!" : "You lost the police!", "good", 3400);
+        return;
+      }
+      const speed = 6.1;
+      let nx = cop.x + dx / (d || 1) * speed * dt, nz = cop.z + dz / (d || 1) * speed * dt;
+      if (g.geo.blocked(nx, nz, 0.38, true)) {
+        const px2 = -dz / (d || 1), pz2 = dx / (d || 1);
+        const ax2 = cop.x + px2 * speed * dt, az2 = cop.z + pz2 * speed * dt;
+        const bx2 = cop.x - px2 * speed * dt, bz2 = cop.z - pz2 * speed * dt;
+        if (!g.geo.blocked(ax2, az2, 0.38, true)) {
+          nx = ax2;
+          nz = az2;
+        } else if (!g.geo.blocked(bx2, bz2, 0.38, true)) {
+          nx = bx2;
+          nz = bz2;
+        } else {
+          nx = cop.x;
+          nz = cop.z;
+        }
+      }
+      cop.x = nx;
+      cop.z = nz;
+      cop.heading = dampAngle(cop.heading, Math.atan2(dx, dz), 8, dt);
+      cop.group.position.set(cop.x, Math.abs(Math.sin(performance.now() / 110)) * 0.04, cop.z);
+      cop.group.rotation.y = cop.heading;
+      cop.avatar.animate(dt, 1, { speed: 1.35 });
+      cop.label.visible = d < 30;
+      if (d < 1.55) {
+        this._copCatch += dt;
+        const now = performance.now();
+        if (now > this._copWarnAt) {
+          this._copWarnAt = now + 2600;
+          this._toast(g.lang === "hi" ? "\u{1F6A8} \u092A\u0941\u0932\u093F\u0938 \u0928\u0947 \u092A\u0915\u0921\u093C \u0932\u093F\u092F\u093E \u2014 \u092D\u093E\u0917\u094B!" : "\u{1F6A8} Police grabbing you \u2014 run!", "bad", 2400);
+        }
+        if (this._copCatch >= 0.85) {
+          this._despawnCop();
+          const r = g.applyAction({ type: "arrest", nowMs: now });
+          if (r.ok) {
+            g.audio?.bell();
+            this._toast((g.lang === "hi" ? "\u0917\u093F\u0930\u092B\u094D\u0924\u093E\u0930! \u0915\u0947\u0938 " : "Arrested! Case ") + r.data.caseId + (g.lang === "hi" ? ` \xB7 \u091C\u093C\u092E\u093E\u0928\u0924 \u20B9${r.data.bail}` : ` \xB7 bail \u20B9${r.data.bail}`), "bad", 5200);
+            g.save();
+            this._enterJailForArrest();
+          }
+        }
+      } else this._copCatch = Math.max(0, this._copCatch - dt * 1.5);
+    }
+    // ------------------------------------------------------------------ family at your own home (Maa & Papa)
+    _ensureParents() {
+      const g = this.game, pl = this._pl;
+      const intr = g.interior;
+      if (!pl.inside || !intr.propId || !intr.room?.group) {
+        this._parentsKey = null;
+        this._maa = null;
+        this._papa = null;
+        return;
+      }
+      if (this._parentsKey === intr.propId) return;
+      this._parentsKey = intr.propId;
+      const maa = buildHumanoid({ gender: "f", skin: "#b07a52", outfit: "#b83a5e", hair: "#8f8f8f", dupatta: "#f0c24a", scale: 0.97 });
+      maa.group.position.set(-2.55, 0, 2.05);
+      maa.group.rotation.y = Math.PI / 2 + 0.4;
+      const papa = buildHumanoid({ gender: "m", skin: "#9a6742", outfit: "#d8d2c2", pants: "#4a4038", hair: "#6f6a63", moustache: true, gamcha: "#2f8f83", scale: 1 });
+      papa.group.position.set(-1.15, 0, -2.35);
+      papa.group.rotation.y = Math.PI + 0.3;
+      intr.room.group.add(maa.group, papa.group);
+      this._maa = maa;
+      this._papa = papa;
+    }
+    familyTalk(kind) {
+      const g = this.game, p = g.profile, hi = g.lang === "hi", day = p.clock.day;
+      g.audio?.click();
+      g.playVoice?.(kind, 0.9);
+      if (kind === "maa") {
+        if (p._maaDay === day) {
+          this._toast(hi ? '\u092E\u093E\u0901: "\u092C\u0947\u091F\u093E, \u0916\u093E\u0928\u093E \u0916\u093E \u0932\u093F\u092F\u093E \u0939\u0948 \u2014 \u0905\u0930\u093E\u092E \u0915\u0930\u0964" \u2764\uFE0F' : 'Maa: "You already ate, beta \u2014 rest now." \u2764\uFE0F', "", 3600);
+          return;
+        }
+        p._maaDay = day;
+        p.energy = Math.min(100, (p.energy || 0) + 45);
+        this._toast(hi ? "\u092E\u093E\u0901 \u0915\u0947 \u0939\u093E\u0925 \u0915\u093E \u0917\u0930\u092E \u0916\u093E\u0928\u093E! (+45 \u090A\u0930\u094D\u091C\u093E) \u{1F35B}" : "Maa's hot home food! (+45 energy) \u{1F35B}", "good", 4200);
+        p.stats.chats = (p.stats.chats || 0) + 1;
+        g.save();
+      } else {
+        if (p._papaDay === day) {
+          this._toast(hi ? '\u092A\u093E\u092A\u093E: "\u092A\u0922\u093C\u093E\u0908-\u0932\u093F\u0916\u093E\u0908 \u092E\u0947\u0902 \u0927\u094D\u092F\u093E\u0928 \u0930\u0916\u094B\u0964" \u{1F64F}' : 'Papa: "Focus on your work, beta." \u{1F64F}', "", 3600);
+          return;
+        }
+        p._papaDay = day;
+        p.cash = (p.cash || 0) + 200;
+        this._toast(hi ? "\u092A\u093E\u092A\u093E \u0928\u0947 \u091C\u0947\u092C-\u0916\u0930\u094D\u091A \u0926\u093F\u090F \u20B9200 \u{1F64F}" : "Papa slipped you \u20B9200 pocket money \u{1F64F}", "gold", 4200);
+        p.stats.chats = (p.stats.chats || 0) + 1;
+        g.save();
+      }
+    }
     // ------------------------------------------------------------------ per-frame + outside interactables
     update(dt) {
       const g = this.game, p = g.profile, pl = this._pl;
       if (!p) return;
       if (this.ride) this._advanceRide(Math.min(dt, 0.1));
+      if (this.trainRide) this._advanceTrainRide(Math.min(dt, 0.1));
+      this._updateCop(Math.min(dt, 0.1));
+      this._ensureParents();
+      if (this._maa) this._maa.animate(dt, 0, {});
+      if (this._papa) this._papa.animate(dt, 0, {});
       const j = p.justice;
       if (j.inJail && j.jailLeft > 0) {
         j.jailLeft = Math.max(0, j.jailLeft - dt);
@@ -42783,7 +43119,22 @@ void main() {
     interactables() {
       const g = this.game, p = g.profile, pl = this._pl, hi = g.lang === "hi";
       const out = [];
-      if (!p || pl.inside || g.vehicleSys.driving || this.ride) return out;
+      if (!p) return out;
+      if (this.trainRide) {
+        out.push({
+          kind: "life",
+          id: "train_alight",
+          x: pl.x,
+          z: pl.z,
+          radius: 3.2,
+          prio: 2.2,
+          label: hi ? "\u{1F686} \u0909\u0924\u0930\u094B \xB7 E \u2014 Train se utro" : "\u{1F686} Get down \xB7 E \u2014 alight here",
+          sub: hi ? "\u091F\u094D\u0930\u0948\u0915 \u0915\u093F\u0928\u093E\u0930\u0947 \u0909\u0924\u0930\u094B\u0917\u0947" : "Step down by the tracks",
+          action: () => this.alightTrain()
+        });
+        return out;
+      }
+      if (pl.inside || g.vehicleSys.driving || this.ride) return out;
       const mins = p.clock.minutes;
       for (const b of PUBLIC_BUILDINGS) {
         const d = this.doors[b.id];
@@ -42835,6 +43186,17 @@ void main() {
       });
       tr("fitness", this.training.fitness, hi ? "\u{1F3C3} \u092E\u0948\u0926\u093E\u0928 \u092B\u093F\u091F\u0928\u0947\u0938 \u0921\u094D\u0930\u093F\u0932 (\u092E\u0941\u092B\u093C\u094D\u0924)" : "\u{1F3C3} Maidan fitness drill (free)");
       tr("combat", this.training.combat, hi ? "\u{1F94A} \u0905\u0916\u093E\u0921\u093C\u093E \u0926\u0902\u0917\u0932 \xB7 \u0932\u0921\u093C\u093E\u0908 \u0905\u092D\u094D\u092F\u093E\u0938 \u20B9100" : "\u{1F94A} Akhara sparring \xB7 combat practice \u20B9100");
+      out.push({
+        kind: "life",
+        id: "train_board",
+        x: -1254,
+        z: 1097,
+        radius: 9,
+        prio: 1.65,
+        label: hi ? "\u{1F686} \u091F\u094D\u0930\u0947\u0928 \u092E\u0947\u0902 \u0938\u092B\u093C\u0930 \u0915\u0930\u094B \xB7 \u20B960" : "\u{1F686} Ride the train \xB7 \u20B960",
+        sub: hi ? "\u092A\u094D\u0932\u0947\u091F\u092B\u093C\u0949\u0930\u094D\u092E \u0938\u0947 \u091A\u0922\u093C\u094B \xB7 E \u0938\u0947 \u0909\u0924\u0930\u094B" : "Board from the platform \xB7 E to alight",
+        action: () => this.boardTrain()
+      });
       return out;
     }
   };
@@ -45055,6 +45417,15 @@ void main() {
     html += `<div class="sec-title" style="margin-top:12px">${tx2("discovered")} <small>${(p.seenLandmarks || []).length}/${LANDMARKS.length}</small></div>`;
     const v = g.vehicleSys?.driving;
     const px = v ? v.x : g.player.x, pz = v ? v.z : g.player.z;
+    const favs = ["patna_junction", "gandhi_maidan", "pmch", "patna_sahib", "golghar"];
+    const favList = LANDMARKS.filter((lm) => favs.includes(lm.id));
+    if (favList.length) {
+      html += `<div class="sec-title" style="margin-top:10px">${g.lang === "hi" ? "\u2B50 \u091C\u0932\u094D\u0926\u0940 \u092A\u093F\u0928 \u0915\u0930\u094B" : "\u2B50 Quick pins"}</div>`;
+      for (const lm of favList) {
+        const d = Math.hypot(px - lm.pos[0], pz - lm.pos[1]);
+        html += `<div class="item-row" style="padding:7px 9px"><div class="ico" style="width:30px;height:30px;font-size:15px">\u{1F4CD}</div><div class="grow"><div class="nm" style="font-size:13px">${esc(L(lm.name))}</div><div class="sub">${fmtDist(d)}</div></div><button class="btn tiny" data-act="pin-landmark" data-id="${lm.id}">\u{1F4CD} ${tx2("pin")}</button></div>`;
+      }
+    }
     const list = LANDMARKS.map((lm) => ({ lm, d: Math.hypot(px - lm.pos[0], pz - lm.pos[1]) })).sort((a, b) => a.d - b.d).slice(0, 8);
     for (const { lm, d } of list) {
       const seen = p.seenLandmarks.includes(lm.id);
@@ -46359,6 +46730,34 @@ void main() {
     shift_active_msg: ["Shift active", "\u0936\u093F\u092B\u094D\u091F \u091A\u093E\u0932\u0942 \u0939\u0948"]
   };
   var PEER_COLORS = ["#7ad9ff", "#ffb86b", "#9df08a", "#ff9bcb", "#c9a7ff", "#ffe27a"];
+  var VOICE_CLIPS = /* @__PURE__ */ new Set(["ramu", "litti_bhaiya", "grocery_bhai"]);
+  var VOICE_LINES = {
+    ramu: "Arre aao beta, baitho! Cutting chai banata hoon, adrak wala. Patna aake chai nahi piya to kya piya!",
+    litti_bhaiya: "Litti chokha khaoge? Garam litti, baingan chokha aur nimbu! Ek plate mein pet bhar jayega!",
+    grocery_bhai: "Kaun si cheez chahiye bhaiya? Atta, dal, sab milega. Udhaar khata mein likh deta hoon.",
+    medical_didi: "Namaste! Dawai time par lena, aur neend poori karna. Sehat ka dhyan rakho.",
+    fashion_didi: "Aaiye aaiye, naya saree collection aaya hai! Shaadi ke liye? Ye wala dekho, rang to dekho!",
+    electronics_bhaiya: "Mobile lena hai? Naya model, full warranty ke saath. Daam bilkul sahi lagaunga!",
+    showroom_ji: "Namaste ji, showroom mein swagat hai. Kaunsi gaadi dekhni hai aapko? Test drive bhi milegi.",
+    property_ji: "Dekho beta, Patna mein zameen kabhi ghaate mein nahi jaati. Kankarbagh mein ek plot dikhata hoon.",
+    auto_bhai: "Bhaiya, baith jao! Meter se chalenge, dhoka nahi. Kahan jaana hai? Junction? Boring Road?",
+    mechanic_bhai: "Gaadi band ho gayi? Leke aao, abhi theek kar dunga. Plug, tyre, sab dekhta hoon!",
+    doctor_madam: "Namaste. Ghabrao mat, ilaaj ho jayega. Paani khoob piyo, aur check-up ke liye time par aana.",
+    professor: "Padhai hi jeevan hai beta. Patna College ke darwaze sabke liye khule hain, bas mehnat chahiye.",
+    teacher_madam: "Bahut achha, shabash! Padho likho aage badho, yahi Maa Saraswati ka aashirwad hai.",
+    thana_incharge: "Ruko! Kaun ho tum? Sheher mein kanoon ka raj hai. Galat kaam kiya to FIR pakka hogi!",
+    baba: "Jai Ganga maiya... subah ki hawa, shaam ki aarti. Zindagi yahin behti hai beta.",
+    sardar: "Waheguru ji ka khalsa! Langar mein prasad lo, koi bhookha nahi soyega yahan.",
+    hr_neha: "Hello, welcome to Patna Techworks. Confidence rakho, interview ho jayega.",
+    maa: "Beta, haath dho ke kha lo. Ghar ka khana kha ke dekho, sehat kitni achhi rahegi!",
+    papa: "Kaam dhyan se karo beta. Paisa zaroori hai, magar imaandari sabse badi hai.",
+    announce: "Yatriyon dhyan dein. Patna Junction se chalne wali train platform par aa gayi hai.",
+    police: "Ruko! Police! Ruk jao warna pakde jaoge!",
+    amb1: "Kya haal hai bhai? Maidan mein cricket ho raha hai, chalke dekhein?",
+    amb2: "Haha, ye Patna ki hawa hi alag hai! Shaam ko Marine Drive chalte hain.",
+    amb3: "Arre beta, subah ki sair sehat ke liye sabse achhi. Roz aaya karo maidan.",
+    amb4: "Exam ki tension hai yaar... par chai pee lo, dimaag khul jayega!"
+  };
   var Game = class {
     constructor(canvas2) {
       this.canvas = canvas2;
@@ -46974,10 +47373,44 @@ void main() {
     useItem(itemId) {
       return this.applyAction({ type: "use", itemId });
     }
+    playVoice(name, volume = 0.9) {
+      if (!VOICE_CLIPS.has(name)) {
+        this._speakLine(name);
+        return null;
+      }
+      try {
+        const a = new Audio(`media/voice/${name}.wav`);
+        a.volume = volume;
+        a.addEventListener("error", () => this._speakLine(name), { once: true });
+        const pr = a.play();
+        if (pr && pr.catch) pr.catch(() => this._speakLine(name));
+        return a;
+      } catch {
+        this._speakLine(name);
+        return null;
+      }
+    }
+    _speakLine(name) {
+      const text = VOICE_LINES[name];
+      if (!text || !("speechSynthesis" in window)) return;
+      try {
+        window.__voiceFallback = name;
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "hi-IN";
+        u.rate = 1;
+        u.pitch = 1;
+        const v = window.speechSynthesis.getVoices().find((x) => /hindi|hi[-_]/i.test(x.lang || "") || /hindi/i.test(x.name || ""));
+        if (v) u.voice = v;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(u);
+      } catch {
+      }
+    }
     talkToNpc(id) {
       const npc = NPC_BY_ID[id];
       if (!npc) return;
       this.audio.click();
+      this.playVoice(id);
       if (this.profile) this.profile.stats.chats = (this.profile.stats.chats || 0) + 1;
       this.ui.openDialogue(id);
       this._saveSoon();
@@ -47472,7 +47905,7 @@ void main() {
         }
         if (!vs.driving) {
           for (const it of this.npcs.namedInteractables(mins)) {
-            items.push({ ...it, label: L(it.label), sub: T("talk"), prio: 1.6 });
+            items.push({ ...it, label: L(it.label), sub: T("talk") + (this.lang === "hi" ? " \xB7 \u0918\u0942\u0901\u0938\u093E (R)" : " \xB7 Punch (R)"), prio: 1.6 });
           }
           for (const it of this._shopInteractables()) items.push(it);
           for (const it of this._propertyInteractables()) items.push(it);
@@ -47501,10 +47934,10 @@ void main() {
               kind: "ambient",
               x: amb.x,
               z: amb.z,
-              radius: 2.5,
-              prio: 0.2,
+              radius: 2.6,
+              prio: 1,
               label: amb.name,
-              sub: this.lang === "hi" ? "\u0928\u092E\u0938\u094D\u0924\u0947 \u0915\u0939\u094B" : "Say hello",
+              sub: this.lang === "hi" ? "\u092C\u093E\u0924 \u0915\u0930\u094B (E) \xB7 \u0918\u0942\u0901\u0938\u093E (R)" : "Talk (E) \xB7 Punch (R)",
               action: () => this._greetAmbient(amb)
             });
           }
@@ -47529,6 +47962,7 @@ void main() {
       if (now < (this._greetAt || 0)) return;
       this._greetAt = now + 1600;
       this.audio.click();
+      this.playVoice("amb" + (1 + Math.floor(Math.random() * 4)), 0.75);
       this.toast(`${a.name} (${a.role}): ${L(a.line)}`, "", 3800);
       if (this.profile) {
         this.profile.stats.chats = (this.profile.stats.chats || 0) + 1;
@@ -47680,6 +48114,13 @@ void main() {
           if (!ui.overlayOpen()) {
             if (!this.cinematic) ui.openPhone("map");
           } else if (ui.overlay.type === "phone" && ui.phoneTab === "map") ui.closeOverlay();
+          return;
+        }
+        if (code === "KeyI") {
+          e.preventDefault();
+          if (ui.overlayOpen()) {
+            if (ui.overlay.type === "phone" && ui.phoneTab === "bag") ui.closeOverlay();
+          } else if (!this.cinematic) ui.openPhone("bag");
           return;
         }
         if (ui.overlayOpen()) return;

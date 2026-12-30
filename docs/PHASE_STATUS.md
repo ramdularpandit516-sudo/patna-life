@@ -53,6 +53,29 @@ as verified. Anything else is listed as unverified or missing.
   readable from behind; Patna Junction's track-side wall got window rows (some lit) and a sign; sky horizon blended
   into the fog colour (removes the white horizon band) and dusk colours desaturated; player/crowd avatars got tapered
   round torsos/legs/arms, shirt hem and shoulder seams, and a less helmet-like hair cap.
+- **Leaf-card trees (30 Dec, third round):** canopies now also carry crossed alpha-tested leaf-cluster cards and a
+  leaf texture on the jittered lobes, so trees read as leafy silhouettes instead of smooth green balls.
+- **Patna Metro corridor (Fraser Road):** 16 median pier pillars with pier caps, 6 completed deck spans with
+  parapets, rebar cages on bare piers, orange barricades, and a site board with the metro poster; ambient traffic
+  routing skips the construction stretch. Street-crowd figures are now solid (registered colliders via `tryPerson`).
+- **Train travel:** board at Patna Junction (platform prompt outside, or the Train spot inside the station waiting
+  hall) for ₹60 — the nearest rake rolls into the station, the player rides at the coach doorway in first person,
+  `E` alights trackside anywhere, and the ride auto-ends at the next-station distance. Verified by a live diagnostic
+  (board → dist grows → alight, camera mode restored).
+- **Chasing police:** with wanted ★>0 outdoors, a uniformed constable spawns behind the player and pursues on foot
+  (6.1 m/s, slides around obstacles); sustained contact ≥0.85 s triggers the existing arrest → case → jail flow;
+  entering a building/vehicle/train or outrunning him (90 m) breaks the chase. The stationary thana check remains as
+  a secondary arrest path. Verified live: cop spawned, moved, and arrested (CASE-01-1) in the diagnostic.
+- **Family at home:** your rented/owned home now has Maa (kitchen corner) and Papa (by the TV) — talk prompts give
+  Maa's home food (+45 energy, once/day) and Papa's ₹200 pocket money (once/day).
+- **Character voice:** Gemini TTS clips recorded for Ramu, Litti Bhaiya and Mohan Kirana (`media/voice/*.wav`,
+  played on talk); the remaining 14 named NPCs + Maa/Papa/station announcement/police warning lines were blocked by
+  the Gemini TTS daily quota (HTTP 429 on 30 Dec) and instead speak via the browser's Hindi speech voice with the
+  same Hinglish lines (`VOICE_LINES` in `main.js`). Run `python tools/tts_voices.py media/voice` after the quota
+  resets and add the ids to `VOICE_CLIPS` to upgrade them to recorded clips.
+- **Discoverability:** `I` opens the Bag (inventory) directly, `M` opens the map; map has always-visible quick pins
+  (Junction, Gandhi Maidan, PMCH, Patna Sahib, Golghar) plus click-to-pin anywhere; NPC prompts now show
+  "Talk (E) · Punch (R)" so combat is discoverable; every humanoid gained a contact-shadow disc.
 
 ### Physics, riding & collisions (`tools/physics_test.py`)
 - `F` enters the nearest parked vehicle from open ground; the player avatar is **re-parented into the vehicle**,
@@ -113,7 +136,13 @@ as verified. Anything else is listed as unverified or missing.
 - **Job list beyond `office_associate`** and **long-session stability** (multi-hour play, memory growth).
 - **Audio** (WebAudio synth, horn, rain) — created on first click in the browser; not asserted by tests.
 - **Train collision with player** — trains run on the OSM rail corridors for scenery; they are not solid to the
-  player (walking on tracks is possible).
+  player (walking on tracks is possible). You *can* ride them (₹60, doorway first-person), but the rake does not
+  push you if you stand on the track.
+- **Strangers' home interiors** — only your own rented/owned homes and the 8 public buildings are enterable;
+  ordinary OSM houses have doors in the street layer but no interiors.
+- **Recorded voice for every character** — only Ramu, Litti Bhaiya and Mohan Kirana have Gemini-recorded clips
+  (TTS quota hit on 30 Dec); the rest speak with the browser Hindi voice until the quota resets and
+  `tools/tts_voices.py` is re-run.
 
 ## Not implemented / out of scope for this prototype
 - **Unreal Engine 5 build**: not installed on this laptop; `ue5-handoff/` + `docs/UNREAL_HANDOFF.md` are an

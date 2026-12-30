@@ -1044,6 +1044,7 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
       if (KEEP_CLEAR.some((k) => Math.hypot(x - k[0], z - k[1]) < 1.8)) return false;
       if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1.0)) return false;
       placed.push([x, z]);
+      geo.addBlocker(x, z, 0.36); // street crowd figures are solid — no walking through people
       shadowItems.push({ x, z, rx: 0.46, rz: 0.5, rot: heading });
       let kd = kind;
       if (kind === 'sahib') kd = R() < 0.5 ? 'sardar' : (R() < 0.5 ? 'm' : 'f');
@@ -1148,6 +1149,46 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
   }
 
   // ---- build plain + sign meshes ---------------------------------------------------------------
+  // ---- Patna Metro construction corridor (Fraser Road): median pillars, pier caps, finished spans + barricades ----
+  {
+    const MZ = -140, MX0 = -980, MX1 = -560, STEP = 28;
+    const pierCols = ['#b8b4aa', '#beb9ae', '#b2aea3'];
+    let pi = 0;
+    for (let x = MX0; x <= MX1; x += STEP, pi++) {
+      plain.box(x, 4.3, MZ, 1.55, 8.6, 1.55, 0, pierCols[pi % 3], { top: 1.04, noBottom: true });
+      plain.box(x, 8.95, MZ, 2.1, 0.75, 7.8, 0, '#cdc8bb', { top: 1.05 });           // pier cap across the carriageway
+      plain.box(x, 0.35, MZ, 2.5, 0.7, 2.5, 0, '#9d998e', { top: 1.05 });            // footing
+      geo.addBlocker(x, MZ, 1.15);
+      // orange-white construction barricades around the pier base
+      for (const [bx, bz, sx, sz] of [[x, MZ - 2.1, 3.6, 0.18], [x, MZ + 2.1, 3.6, 0.18], [x - 1.8, MZ, 0.18, 4.2], [x + 1.8, MZ, 0.18, 4.2]]) {
+        plain.box(bx, 0.55, bz, sx, 1.05, sz, 0, '#e8641e', { top: 1.05, noBottom: true });
+        plain.box(bx, 1.02, bz, sx, 0.12, sz === 0.18 ? 0.22 : sz, 0, '#f2ede2', { top: 1.1 });
+      }
+      // first spans are complete (deck girder + parapets); later piers still bare, with rebar cages on top
+      if (pi < 6) {
+        plain.box(x + STEP / 2, 9.75, MZ, STEP - 0.4, 0.85, 2.5, 0, '#c4bfb2', { top: 1.05 });
+        plain.box(x + STEP / 2, 10.35, MZ - 1.35, STEP - 0.4, 0.55, 0.22, 0, '#b5b0a3');
+        plain.box(x + STEP / 2, 10.35, MZ + 1.35, STEP - 0.4, 0.55, 0.22, 0, '#b5b0a3');
+      } else if (pi % 2 === 0) {
+        for (const [ox, oz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+          plain.box(x + ox, 9.9, MZ + oz, 0.07, 1.5, 0.07, 0, '#4a4238', { noBottom: true });
+        }
+      }
+    }
+    // site board with the metro poster at the south kerb
+    {
+      const cx = -762, cz = MZ + 7.2, yaw = 0;
+      plain.box(cx - 1.9, 1.1, cz, 0.16, 2.2, 0.16, yaw, '#5d646b');
+      plain.box(cx + 1.9, 1.1, cz, 0.16, 2.2, 0.16, yaw, '#5d646b');
+      const uv = posterAtlas.cellUV(1); // metro poster
+      const bl = [cx - 2.3, cz + 0.06], br = [cx + 2.3, cz + 0.06];
+      posterB.quad([bl[0], 1.15, bl[1]], [br[0], 1.15, br[1]], [br[0], 3.15, br[1]], [bl[0], 3.15, bl[1]], [0, 0, 1],
+        [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]], [...white, ...white, ...white, ...white]);
+      geo.addBlocker(cx - 1.9, cz, 0.3); geo.addBlocker(cx + 1.9, cz, 0.3);
+    }
+    stats.metroPiers = pi;
+  }
+
   const plainMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const signMat = new THREE.MeshLambertMaterial({ map: atlas.texture, vertexColors: true, emissive: new THREE.Color('#ffffff'), emissiveMap: atlas.texture, emissiveIntensity: 0, side: THREE.DoubleSide });
   const posterMat = new THREE.MeshLambertMaterial({ map: posterAtlas.texture, vertexColors: true, emissive: new THREE.Color('#ffffff'), emissiveMap: posterAtlas.texture, emissiveIntensity: 0, side: THREE.DoubleSide });
@@ -1411,6 +1452,7 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
       if (!mid || !isFinite(mid.x)) continue;
       const hw = hotWeight(mid.x, mid.z);
       if (hw < 0.32) continue;
+      if (Math.abs(mid.z + 140) < 14 && mid.x > -1040 && mid.x < -500) continue; // metro construction corridor: traffic routed around the piers
       cands.push({ w, pri: classes[w.c] * hw * (0.55 + R() * 0.6) });
     }
     cands.sort((a, b) => b.pri - a.pri);
