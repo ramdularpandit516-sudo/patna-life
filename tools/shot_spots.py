@@ -10,7 +10,7 @@ ONLY = sys.argv[2].split(",") if len(sys.argv) > 2 else None
 
 SPOTS = [
     # name, x, z, heading, camYaw, pitch, hour, weather
-    ("spawn", -610, -365, 0.92 * 3.14159, 0.92 * 3.14159, 0.18, 8.2, "sunny"),
+    ("spawn", -610, -365, 0.45, 0.45, 0.18, 8.2, "sunny"),
     ("chai_stall", -595, -296, 2.4, 2.4, 0.12, 8.5, "sunny"),
     ("fraser_road", -900, -140, 1.57, 1.57, 0.12, 17.6, "sunny"),
     ("golghar", -1085, -790, 0.6, 0.6, 0.15, 10.0, "sunny"),
@@ -20,6 +20,7 @@ SPOTS = [
     ("bailey", -3450, -600, 1.4, 1.4, 0.1, 11.0, "sunny"),
     ("kankarbagh", 420, 1905, 0.4, 0.4, 0.1, 12.0, "sunny"),
     ("ganga_night", 3304, -756, 3.14, 3.14, 0.04, 19.6, "cloudy"),
+    ("stall_front", -546, -307, 4.04, 4.04, 0.05, 9.0, "sunny"),
 ]
 
 def main():

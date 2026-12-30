@@ -110,13 +110,17 @@ function archGate(kit, blockers, signMats, x, z, ry, width, en, hi, opts = {}) {
   const mat = signPlate(signMats, en, hi, { w: 1024, h: 220, bg, accent });
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.215), mat);
   plate.position.set(0, postH + 0.95, 0.02);
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.2, width * 0.215 + 0.2, 0.14), kit.lam('#2c2620').mat);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.2, width * 0.215 + 0.2, 0.14), kit.lam('#8a7a63').mat);
   frame.position.set(0, postH + 0.95, -0.08);
   plate.position.set(x + Math.sin(ry) * 0.02, postH + 0.95, z + Math.cos(ry) * 0.02);
   plate.rotation.y = ry;
   frame.position.set(x - Math.sin(ry) * 0.12, postH + 0.95, z - Math.cos(ry) * 0.12);
   frame.rotation.y = ry;
-  return { extras: [plate, frame] };
+  // readable from behind too (back plate with the same artwork, turned π)
+  const plateB = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.215), mat);
+  plateB.position.set(x - Math.sin(ry) * 0.21, postH + 0.95, z - Math.cos(ry) * 0.21);
+  plateB.rotation.y = ry + Math.PI;
+  return { extras: [plate, frame, plateB] };
 }
 
 export function buildHeroes(group, geo, stats, { R }) {
@@ -306,6 +310,21 @@ export function buildHeroes(group, geo, stats, { R }) {
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 2.0), sm);
     plate.position.set(0, 10.2, 7.28);
     extras.push(plate);
+    // north (platform) side: window rows + big sign facing the tracks so the long red wall is not blank
+    const litWin = kit.mat('winLit:stationN', () => new THREE.MeshLambertMaterial({ color: '#ffd894', emissive: new THREE.Color('#ffb45e'), emissiveIntensity: 0.1 }));
+    nightUpdaters.push((env) => { litWin.mat.emissiveIntensity = 0.15 + env.nightFactor * 1.5; });
+    for (let i = -5; i <= 5; i++) {
+      const x = i * 4.1;
+      kit.box(i % 2 === 0 ? litWin : glass, 1.9, 3.0, 0.18, x, 8.4, -7.06);
+      kit.box(cream, 2.3, 0.2, 0.28, x, 6.75, -7.1);
+      kit.box(i % 3 === 0 ? litWin : glass, 1.9, 2.6, 0.18, x, 4.6, -7.06);
+      kit.box(cream, 2.3, 0.2, 0.28, x, 3.15, -7.1);
+      if (Math.abs(x) > 4.8) kit.box(cream, 0.85, 9.6, 0.5, x, 6.3, -7.12);
+    }
+    const plateN = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 2.1), sm);
+    plateN.position.set(0, 10.4, -7.32);
+    plateN.rotation.y = Math.PI;
+    extras.push(plateN);
     // platform sheds behind
     const shed = kit.lam('#8a8f93');
     for (let i = 0; i < 3; i++) {

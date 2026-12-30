@@ -17,7 +17,7 @@ as verified. Anything else is listed as unverified or missing.
 
 ### World, identity & performance
 - Bundled OSM data loads and the 3D city builds: 10,224 road ways, 5,288 rendered buildings (119 road-overlapping OSM
-  footprints skipped, 1,550 infill houses), 2,732 trees, 860 streetlights, 330 detailed stalls, 73 hoardings with
+  footprints skipped, 1,550 infill houses), 2,755 trees, 860 streetlights, 330 detailed stalls, 72 hoardings with
   poster art, 520 utility poles, 46 pole-mounted transformers, 7 running trains, 298 parked vehicles, 78 traffic
   vehicles, 332 crowd figures, 13 cows, 8 dogs — with zero console/page errors across the three suites.
 - **Roads** are continuous mitred ribbons (no torn bends / overlap flaps), with long segments subdivided; marked
@@ -44,6 +44,15 @@ as verified. Anything else is listed as unverified or missing.
   lamps/stall bulbs/windows glow.
 - **Performance**: static city geometry is split into spatial chunks (frustum-culled) and trees/lamps are chunked
   instanced batches; at spawn this cuts triangles submitted per frame from ~1.17 M to ~150–170 k. See "Unverified".
+- **Visual realism pass (30 Dec, second round):** spawn now faces the bazaar road (stalls, poles, wires, footpath)
+  instead of the empty maidan centre; concrete-slab footpath/kerb texture; asphalt grain tiled finer across the
+  carriageway with worn solid edge lines; ballast-textured rail beds; per-building hue jitter (brick/concrete/painted
+  plaster) and a more varied infill colour palette; trees rebuilt with branching trunks and jittered 3-lobe canopies;
+  denser Gandhi Maidan tree ring; stall signboards fixed (front quad was z-fighting its dark back plate, and the back
+  now carries a readable sign too); hoarding backs carry a second poster instead of a black board; gateway signs are
+  readable from behind; Patna Junction's track-side wall got window rows (some lit) and a sign; sky horizon blended
+  into the fog colour (removes the white horizon band) and dusk colours desaturated; player/crowd avatars got tapered
+  round torsos/legs/arms, shirt hem and shoulder seams, and a less helmet-like hair cap.
 
 ### Physics, riding & collisions (`tools/physics_test.py`)
 - `F` enters the nearest parked vehicle from open ground; the player avatar is **re-parented into the vehicle**,

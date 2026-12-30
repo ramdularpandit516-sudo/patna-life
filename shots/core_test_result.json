@@ -15,7 +15,7 @@
   {
    "name": "W key moves the player on foot",
    "ok": true,
-   "extra": "moved 1.27 m"
+   "extra": "moved 0.90 m"
   },
   {
    "name": "Escape pauses the game",
@@ -80,7 +80,7 @@
   {
    "name": "holding W accelerates the vehicle & burns fuel",
    "ok": true,
-   "extra": "{'speed': 2.3038204082628493, 'fuel': 99.98813759378693, 'x': -614.669332656933, 'z': -359.3310123384971}"
+   "extra": "{'speed': 1.1032735607185187, 'fuel': 99.99365301578888, 'x': -615.2326759208789, 'z': -359.1065258786264}"
   },
   {
    "name": "F exits the vehicle",
@@ -100,7 +100,7 @@
   {
    "name": "sleep in bed advances to next day and restores energy",
    "ok": true,
-   "extra": "[1, 2, 66.7299999999999, 100, 360.15999999999997]"
+   "extra": "[1, 2, 67.39813499999892, 100, 360.15999999999997]"
   },
   {
    "name": "weather switches to rain",

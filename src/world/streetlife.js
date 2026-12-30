@@ -514,8 +514,9 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
     signB.quad([sBL[0], 2.3, sBL[1]], [sBR[0], 2.3, sBR[1]], [sTR[0], 2.96, sTR[1]], [sTL[0], 2.96, sTL[1]], sn,
       [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]], [...white, ...white, ...white, ...white]);
     const bk = col('#221e1a');
-    signB.quad([sBR[0], 2.3, sBR[1]], [sBL[0], 2.3, sBL[1]], [sTL[0], 2.96, sTL[1]], [sTR[0], 2.96, sTR[1]], [-sn[0], -0.34, -sn[2]],
-      [0, 0, 1, 0, 1, 1, 0, 1], [...bk, ...bk, ...bk, ...bk]);
+    const sBLb = W(-1.12, 0.865), sBRb = W(1.12, 0.865), sTRb = W(1.12, 0.665), sTLb = W(-1.12, 0.665);
+    signB.quad([sBRb[0], 2.3, sBRb[1]], [sBLb[0], 2.3, sBLb[1]], [sTLb[0], 2.96, sTLb[1]], [sTRb[0], 2.96, sTRb[1]], [-sn[0], -0.34, -sn[2]],
+      [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]], [...white, ...white, ...white, ...white]);
 
     // ---- rear of the stall: corrugated back sheet + a pasted Bihar poster so backs are not blank walls
     B(0, 1.28, -0.79, 2.3, 2.5, 0.04, choose(['#7c7468', '#6f7d86', '#8a7a62', '#5f7a6a']), { top: 0.96, back: 0.85 });
@@ -774,9 +775,11 @@ export function buildStreetLife(scene, data, geo, opts = {}) {
       const sn = [Math.sin(yaw), 0, Math.cos(yaw)];
       posterB.quad([bl[0], y0, bl[1]], [br[0], y0, br[1]], [br[0], y1, br[1]], [bl[0], y1, bl[1]], sn,
         [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]], [...white, ...white, ...white, ...white]);
-      const bk = col('#20242a');
-      posterB.quad([br[0], y0, br[1]], [bl[0], y0, bl[1]], [bl[0], y1, bl[1]], [br[0], y1, br[1]], [-sn[0], 0, -sn[2]],
-        [0, 0, 1, 0, 1, 1, 0, 1], [...bk, ...bk, ...bk, ...bk]);
+      // back face carries a second poster (readable from behind) instead of a flat black board
+      const uvb = posterAtlas.cellUV((c.sign + 5) % POSTER_DEFS.length);
+      const bbl = W(-hw, 0.05), bbr = W(hw, 0.05);
+      posterB.quad([bbr[0], y0, bbr[1]], [bbl[0], y0, bbl[1]], [bbl[0], y1, bbl[1]], [bbr[0], y1, bbr[1]], [-sn[0], 0, -sn[2]],
+        [uvb[0], uvb[1], uvb[2], uvb[1], uvb[2], uvb[3], uvb[0], uvb[3]], [...white, ...white, ...white, ...white]);
       // a smaller notice board hung under one end of the frame (another poster cell)
       const u2 = posterAtlas.cellUV((c.sign + 3) % POSTER_DEFS.length);
       const nbl = W(hw - 1.35, 0.14), nbr = W(hw - 0.05, 0.14);

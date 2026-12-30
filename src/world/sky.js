@@ -13,8 +13,8 @@ const KEYS = [
   { h: 12.0, top: C('#2b6fd4'), hor: C('#b5daf6'), sun: C('#fff8ea'), si: 3.15, hi: 1.36, hs: C('#b2d2f8'), hg: C('#978a74'), fog: C('#cbdbe8'), cloud: C('#ffffff') },
   { h: 15.8, top: C('#3577cb'), hor: C('#c4dcea'), sun: C('#ffeccd'), si: 2.95, hi: 1.26, hs: C('#a9c8ef'), hg: C('#93826c'), fog: C('#d0d6d6'), cloud: C('#f8f5f0') },
   { h: 17.3, top: C('#3b64ad'), hor: C('#f4b77e'), sun: C('#ffc07a'), si: 3.05, hi: 1.32, hs: C('#a3b6de'), hg: C('#93755a'), fog: C('#edc49c'), cloud: C('#f8d2b2') },
-  { h: 18.25, top: C('#36529e'), hor: C('#f29a6a'), sun: C('#ff9a5e'), si: 2.55, hi: 1.3, hs: C('#9aa5d6'), hg: C('#7a6252'), fog: C('#dba78e'), cloud: C('#e6a892') },
-  { h: 19.05, top: C('#20306a'), hor: C('#c26e76'), sun: C('#f08a70'), si: 1.4, hi: 0.98, hs: C('#5d68a0'), hg: C('#42363e'), fog: C('#7a6678'), cloud: C('#8a748e') },
+  { h: 18.25, top: C('#3d5c9c'), hor: C('#e9a87f'), sun: C('#ff9d63'), si: 2.5, hi: 1.28, hs: C('#9aa3cf'), hg: C('#7d6a58'), fog: C('#cfae94'), cloud: C('#d8ab98') },
+  { h: 19.05, top: C('#2b3b6c'), hor: C('#cf8d74'), sun: C('#f19172'), si: 1.35, hi: 1.0, hs: C('#5f6a9c'), hg: C('#463b3d'), fog: C('#8d7668'), cloud: C('#7e7280') },
   { h: 19.9, ...NIGHT },
   { h: 24.0, ...NIGHT },
 ];
@@ -198,12 +198,12 @@ export function updateSky(sky, hour, weather, quality, camera, focus) {
   // apply to scene objects
   const u = sky.uniforms;
   u.topColor.value.copy(env.top);
-  u.horizonColor.value.copy(env.horizon);
+  u.horizonColor.value.copy(env.horizon).lerp(env.fogColor, 0.62);
   u.glowColor.value.copy(env.sunColor);
   u.bodyDir.value.copy(isDay || sunElev > -0.06 ? env.sunDir : env.lightDir);
   u.glowAmt.value = (sunElev > -0.08 ? 1 : 0.35) * (1 - 0.85 * cloud) * (1 - 0.5 * fogg);
   u.cloudColor.value.copy(env.cloudColor);
-  u.cloudAmt.value = cloud;
+  u.cloudAmt.value = cloud * 0.3;
 
   sky.sun.position.copy(env.lightDir).multiplyScalar(120);
   if (focus) { sky.sun.position.add(focus); sky.sun.target.position.copy(focus); }
@@ -219,7 +219,7 @@ export function updateSky(sky, hour, weather, quality, camera, focus) {
   // fog & camera distance
   const draw = (quality.drawDistance || 750);
   const near = draw * 0.56;
-  let far = draw * (1.34 - 0.36 * rain - 0.5 * fogg);
+  let far = draw * (1.52 - 0.36 * rain - 0.5 * fogg);
   far = Math.max(150, far);
   env.fogNear = near; env.fogFar = far;
   if (camera) { const wantFar = Math.max(draw + 1500, 3000); if (Math.abs(camera.far - wantFar) > 60) { camera.far = wantFar; camera.updateProjectionMatrix(); } }

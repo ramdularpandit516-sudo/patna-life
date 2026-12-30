@@ -31275,6 +31275,57 @@ void main() {
     t2.anisotropy = 8;
     return t2;
   }
+  function makeConcreteTexture() {
+    const S = 512;
+    const c = canvas(S, S), x = c.getContext("2d");
+    const r = rng(71);
+    x.fillStyle = "#cdc6b6";
+    x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 120; i++) {
+      const px = r() * S, py = r() * S, rad = 12 + r() * 60;
+      const g = x.createRadialGradient(px, py, 0, px, py, rad);
+      const dark = r() < 0.55;
+      g.addColorStop(0, dark ? "rgba(96,90,78,0.16)" : "rgba(246,242,230,0.16)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(px, py, rad, 0, 6.283);
+      x.fill();
+    }
+    for (let i = 0; i < 7e3; i++) {
+      const v = r();
+      x.fillStyle = v < 0.5 ? "rgba(84,78,66,0.22)" : "rgba(250,246,236,0.24)";
+      const s = 0.8 + r() * 1.6;
+      x.fillRect(r() * S, r() * S, s, s);
+    }
+    for (const p of [0, 128, 256, 384]) {
+      x.fillStyle = "rgba(66,60,50,0.55)";
+      x.fillRect(0, p, S, 3);
+      x.fillRect(p, 0, 3, S);
+      x.fillStyle = "rgba(255,252,242,0.35)";
+      x.fillRect(0, p + 3, S, 2);
+      x.fillRect(p + 3, 0, 2, S);
+    }
+    x.strokeStyle = "rgba(80,72,60,0.4)";
+    x.lineWidth = 1.1;
+    for (let i = 0; i < 8; i++) {
+      let px = r() * S, py = r() * S, a = r() * 6.28;
+      x.beginPath();
+      x.moveTo(px, py);
+      for (let k = 0; k < 5; k++) {
+        a += (r() - 0.5) * 1.2;
+        px += Math.cos(a) * 14;
+        py += Math.sin(a) * 14;
+        x.lineTo(px, py);
+      }
+      x.stroke();
+    }
+    const t2 = new CanvasTexture(c);
+    t2.colorSpace = SRGBColorSpace;
+    t2.wrapS = t2.wrapT = RepeatWrapping;
+    t2.anisotropy = 8;
+    return t2;
+  }
   function makeGrassTexture() {
     const S = 512;
     const c = canvas(S, S), x = c.getContext("2d");
@@ -31582,6 +31633,176 @@ void main() {
     }
   });
 
+  // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+  function mergeGeometries(geometries, useGroups = false) {
+    const isIndexed = geometries[0].index !== null;
+    const attributesUsed = new Set(Object.keys(geometries[0].attributes));
+    const morphAttributesUsed = new Set(Object.keys(geometries[0].morphAttributes));
+    const attributes = {};
+    const morphAttributes = {};
+    const morphTargetsRelative = geometries[0].morphTargetsRelative;
+    const mergedGeometry = new BufferGeometry();
+    mergedGeometry.morphTargetsRelative = morphTargetsRelative;
+    let offset = 0;
+    for (let i = 0; i < geometries.length; ++i) {
+      const geometry = geometries[i];
+      let attributesCount = 0;
+      let morphAttributesCount = 0;
+      if (isIndexed !== (geometry.index !== null)) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". All geometries must have compatible attributes; make sure index attribute exists among all geometries, or in none of them.");
+        return null;
+      }
+      for (const name in geometry.attributes) {
+        if (!attributesUsed.has(name)) {
+          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + '. All geometries must have compatible attributes; make sure "' + name + '" attribute exists among all geometries, or in none of them.');
+          return null;
+        }
+        if (attributes[name] === void 0) attributes[name] = [];
+        attributes[name].push(geometry.attributes[name]);
+        attributesCount++;
+      }
+      if (attributesCount !== attributesUsed.size) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". Make sure all geometries have the same number of attributes.");
+        return null;
+      }
+      if (morphTargetsRelative !== geometry.morphTargetsRelative) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". .morphTargetsRelative must be consistent throughout all geometries.");
+        return null;
+      }
+      for (const name in geometry.morphAttributes) {
+        if (!morphAttributesUsed.has(name)) {
+          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ".  .morphAttributes must be consistent throughout all geometries.");
+          return null;
+        }
+        if (geometry.morphAttributes[name].length !== geometries[0].morphAttributes[name].length) {
+          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + '. All geometries must have the same number of morph targets for the "' + name + '" morph attribute.');
+          return null;
+        }
+        if (morphAttributes[name] === void 0) morphAttributes[name] = [];
+        morphAttributes[name].push(geometry.morphAttributes[name]);
+        morphAttributesCount++;
+      }
+      if (morphAttributesCount !== morphAttributesUsed.size) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". Make sure all geometries have the same number of morph attributes.");
+        return null;
+      }
+      if (useGroups) {
+        let count;
+        if (isIndexed) {
+          count = geometry.index.count;
+        } else if (geometry.attributes.position !== void 0) {
+          count = geometry.attributes.position.count;
+        } else {
+          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". The geometry must have either an index or a position attribute");
+          return null;
+        }
+        mergedGeometry.addGroup(offset, count, i);
+        offset += count;
+      }
+    }
+    if (isIndexed) {
+      let indexOffset = 0;
+      const mergedIndex = [];
+      for (let i = 0; i < geometries.length; ++i) {
+        const index = geometries[i].index;
+        for (let j = 0; j < index.count; ++j) {
+          mergedIndex.push(index.getX(j) + indexOffset);
+        }
+        indexOffset += geometries[i].attributes.position.count;
+      }
+      mergedGeometry.setIndex(mergedIndex);
+    }
+    for (const name in attributes) {
+      const mergedAttribute = mergeAttributes(attributes[name]);
+      if (!mergedAttribute) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the " + name + " attribute.");
+        return null;
+      }
+      mergedGeometry.setAttribute(name, mergedAttribute);
+    }
+    for (const name in morphAttributes) {
+      const numMorphTargets = morphAttributes[name][0].length;
+      if (numMorphTargets === 0) continue;
+      mergedGeometry.morphAttributes = mergedGeometry.morphAttributes || {};
+      mergedGeometry.morphAttributes[name] = [];
+      for (let i = 0; i < numMorphTargets; ++i) {
+        const morphAttributesToMerge = [];
+        for (let j = 0; j < morphAttributes[name].length; ++j) {
+          morphAttributesToMerge.push(morphAttributes[name][j][i]);
+        }
+        const mergedMorphAttribute = mergeAttributes(morphAttributesToMerge);
+        if (!mergedMorphAttribute) {
+          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the " + name + " morphAttribute.");
+          return null;
+        }
+        mergedGeometry.morphAttributes[name].push(mergedMorphAttribute);
+      }
+    }
+    return mergedGeometry;
+  }
+  function mergeAttributes(attributes) {
+    let TypedArray;
+    let itemSize;
+    let normalized;
+    let gpuType = -1;
+    let arrayLength = 0;
+    for (let i = 0; i < attributes.length; ++i) {
+      const attribute = attributes[i];
+      if (TypedArray === void 0) TypedArray = attribute.array.constructor;
+      if (TypedArray !== attribute.array.constructor) {
+        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.array must be of consistent array types across matching attributes.");
+        return null;
+      }
+      if (itemSize === void 0) itemSize = attribute.itemSize;
+      if (itemSize !== attribute.itemSize) {
+        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.itemSize must be consistent across matching attributes.");
+        return null;
+      }
+      if (normalized === void 0) normalized = attribute.normalized;
+      if (normalized !== attribute.normalized) {
+        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.normalized must be consistent across matching attributes.");
+        return null;
+      }
+      const attributeGpuType = attribute.isInterleavedBufferAttribute ? FloatType : attribute.gpuType;
+      if (gpuType === -1) gpuType = attributeGpuType;
+      if (gpuType !== attributeGpuType) {
+        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.gpuType must be consistent across matching attributes.");
+        return null;
+      }
+      arrayLength += attribute.count * itemSize;
+    }
+    const array = new TypedArray(arrayLength);
+    const result = new BufferAttribute(array, itemSize, normalized);
+    let offset = 0;
+    for (let i = 0; i < attributes.length; ++i) {
+      const attribute = attributes[i];
+      if (attribute.isInterleavedBufferAttribute) {
+        const tupleOffset = offset / itemSize;
+        for (let j = 0, l = attribute.count; j < l; j++) {
+          for (let c = 0; c < itemSize; c++) {
+            const value = attribute.getComponent(j, c);
+            result.setComponent(j + tupleOffset, c, value);
+          }
+        }
+      } else {
+        array.set(attribute.array, offset);
+      }
+      offset += attribute.count * itemSize;
+    }
+    if (gpuType !== void 0) {
+      result.gpuType = gpuType;
+    }
+    return result;
+  }
+  var _hashFloat64, _hashInt32;
+  var init_BufferGeometryUtils = __esm({
+    "node_modules/three/examples/jsm/utils/BufferGeometryUtils.js"() {
+      init_three_module();
+      _hashFloat64 = new Float64Array(1);
+      _hashInt32 = new Int32Array(_hashFloat64.buffer);
+    }
+  });
+
   // src/world/signs.js
   function makeSignTexture(lines, opts = {}) {
     const w = opts.w || 768, h = opts.h || 192;
@@ -31808,176 +32029,6 @@ void main() {
     }
   });
 
-  // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
-  function mergeGeometries(geometries, useGroups = false) {
-    const isIndexed = geometries[0].index !== null;
-    const attributesUsed = new Set(Object.keys(geometries[0].attributes));
-    const morphAttributesUsed = new Set(Object.keys(geometries[0].morphAttributes));
-    const attributes = {};
-    const morphAttributes = {};
-    const morphTargetsRelative = geometries[0].morphTargetsRelative;
-    const mergedGeometry = new BufferGeometry();
-    mergedGeometry.morphTargetsRelative = morphTargetsRelative;
-    let offset = 0;
-    for (let i = 0; i < geometries.length; ++i) {
-      const geometry = geometries[i];
-      let attributesCount = 0;
-      let morphAttributesCount = 0;
-      if (isIndexed !== (geometry.index !== null)) {
-        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". All geometries must have compatible attributes; make sure index attribute exists among all geometries, or in none of them.");
-        return null;
-      }
-      for (const name in geometry.attributes) {
-        if (!attributesUsed.has(name)) {
-          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + '. All geometries must have compatible attributes; make sure "' + name + '" attribute exists among all geometries, or in none of them.');
-          return null;
-        }
-        if (attributes[name] === void 0) attributes[name] = [];
-        attributes[name].push(geometry.attributes[name]);
-        attributesCount++;
-      }
-      if (attributesCount !== attributesUsed.size) {
-        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". Make sure all geometries have the same number of attributes.");
-        return null;
-      }
-      if (morphTargetsRelative !== geometry.morphTargetsRelative) {
-        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". .morphTargetsRelative must be consistent throughout all geometries.");
-        return null;
-      }
-      for (const name in geometry.morphAttributes) {
-        if (!morphAttributesUsed.has(name)) {
-          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ".  .morphAttributes must be consistent throughout all geometries.");
-          return null;
-        }
-        if (geometry.morphAttributes[name].length !== geometries[0].morphAttributes[name].length) {
-          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + '. All geometries must have the same number of morph targets for the "' + name + '" morph attribute.');
-          return null;
-        }
-        if (morphAttributes[name] === void 0) morphAttributes[name] = [];
-        morphAttributes[name].push(geometry.morphAttributes[name]);
-        morphAttributesCount++;
-      }
-      if (morphAttributesCount !== morphAttributesUsed.size) {
-        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". Make sure all geometries have the same number of morph attributes.");
-        return null;
-      }
-      if (useGroups) {
-        let count;
-        if (isIndexed) {
-          count = geometry.index.count;
-        } else if (geometry.attributes.position !== void 0) {
-          count = geometry.attributes.position.count;
-        } else {
-          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". The geometry must have either an index or a position attribute");
-          return null;
-        }
-        mergedGeometry.addGroup(offset, count, i);
-        offset += count;
-      }
-    }
-    if (isIndexed) {
-      let indexOffset = 0;
-      const mergedIndex = [];
-      for (let i = 0; i < geometries.length; ++i) {
-        const index = geometries[i].index;
-        for (let j = 0; j < index.count; ++j) {
-          mergedIndex.push(index.getX(j) + indexOffset);
-        }
-        indexOffset += geometries[i].attributes.position.count;
-      }
-      mergedGeometry.setIndex(mergedIndex);
-    }
-    for (const name in attributes) {
-      const mergedAttribute = mergeAttributes(attributes[name]);
-      if (!mergedAttribute) {
-        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the " + name + " attribute.");
-        return null;
-      }
-      mergedGeometry.setAttribute(name, mergedAttribute);
-    }
-    for (const name in morphAttributes) {
-      const numMorphTargets = morphAttributes[name][0].length;
-      if (numMorphTargets === 0) continue;
-      mergedGeometry.morphAttributes = mergedGeometry.morphAttributes || {};
-      mergedGeometry.morphAttributes[name] = [];
-      for (let i = 0; i < numMorphTargets; ++i) {
-        const morphAttributesToMerge = [];
-        for (let j = 0; j < morphAttributes[name].length; ++j) {
-          morphAttributesToMerge.push(morphAttributes[name][j][i]);
-        }
-        const mergedMorphAttribute = mergeAttributes(morphAttributesToMerge);
-        if (!mergedMorphAttribute) {
-          console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the " + name + " morphAttribute.");
-          return null;
-        }
-        mergedGeometry.morphAttributes[name].push(mergedMorphAttribute);
-      }
-    }
-    return mergedGeometry;
-  }
-  function mergeAttributes(attributes) {
-    let TypedArray;
-    let itemSize;
-    let normalized;
-    let gpuType = -1;
-    let arrayLength = 0;
-    for (let i = 0; i < attributes.length; ++i) {
-      const attribute = attributes[i];
-      if (TypedArray === void 0) TypedArray = attribute.array.constructor;
-      if (TypedArray !== attribute.array.constructor) {
-        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.array must be of consistent array types across matching attributes.");
-        return null;
-      }
-      if (itemSize === void 0) itemSize = attribute.itemSize;
-      if (itemSize !== attribute.itemSize) {
-        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.itemSize must be consistent across matching attributes.");
-        return null;
-      }
-      if (normalized === void 0) normalized = attribute.normalized;
-      if (normalized !== attribute.normalized) {
-        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.normalized must be consistent across matching attributes.");
-        return null;
-      }
-      const attributeGpuType = attribute.isInterleavedBufferAttribute ? FloatType : attribute.gpuType;
-      if (gpuType === -1) gpuType = attributeGpuType;
-      if (gpuType !== attributeGpuType) {
-        console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.gpuType must be consistent across matching attributes.");
-        return null;
-      }
-      arrayLength += attribute.count * itemSize;
-    }
-    const array = new TypedArray(arrayLength);
-    const result = new BufferAttribute(array, itemSize, normalized);
-    let offset = 0;
-    for (let i = 0; i < attributes.length; ++i) {
-      const attribute = attributes[i];
-      if (attribute.isInterleavedBufferAttribute) {
-        const tupleOffset = offset / itemSize;
-        for (let j = 0, l = attribute.count; j < l; j++) {
-          for (let c = 0; c < itemSize; c++) {
-            const value = attribute.getComponent(j, c);
-            result.setComponent(j + tupleOffset, c, value);
-          }
-        }
-      } else {
-        array.set(attribute.array, offset);
-      }
-      offset += attribute.count * itemSize;
-    }
-    if (gpuType !== void 0) {
-      result.gpuType = gpuType;
-    }
-    return result;
-  }
-  var _hashFloat64, _hashInt32;
-  var init_BufferGeometryUtils = __esm({
-    "node_modules/three/examples/jsm/utils/BufferGeometryUtils.js"() {
-      init_three_module();
-      _hashFloat64 = new Float64Array(1);
-      _hashInt32 = new Int32Array(_hashFloat64.buffer);
-    }
-  });
-
   // src/world/heroes.js
   var heroes_exports = {};
   __export(heroes_exports, {
@@ -32009,13 +32060,16 @@ void main() {
     const mat = signPlate(signMats, en, hi, { w: 1024, h: 220, bg, accent });
     const plate = new Mesh(new PlaneGeometry(width, width * 0.215), mat);
     plate.position.set(0, postH + 0.95, 0.02);
-    const frame = new Mesh(new BoxGeometry(width + 0.2, width * 0.215 + 0.2, 0.14), kit.lam("#2c2620").mat);
+    const frame = new Mesh(new BoxGeometry(width + 0.2, width * 0.215 + 0.2, 0.14), kit.lam("#8a7a63").mat);
     frame.position.set(0, postH + 0.95, -0.08);
     plate.position.set(x + Math.sin(ry) * 0.02, postH + 0.95, z + Math.cos(ry) * 0.02);
     plate.rotation.y = ry;
     frame.position.set(x - Math.sin(ry) * 0.12, postH + 0.95, z - Math.cos(ry) * 0.12);
     frame.rotation.y = ry;
-    return { extras: [plate, frame] };
+    const plateB = new Mesh(new PlaneGeometry(width, width * 0.215), mat);
+    plateB.position.set(x - Math.sin(ry) * 0.21, postH + 0.95, z - Math.cos(ry) * 0.21);
+    plateB.rotation.y = ry + Math.PI;
+    return { extras: [plate, frame, plateB] };
   }
   function buildHeroes(group, geo, stats, { R }) {
     const blockers = [];
@@ -32188,6 +32242,22 @@ void main() {
       const plate = new Mesh(new PlaneGeometry(12.4, 2), sm);
       plate.position.set(0, 10.2, 7.28);
       extras.push(plate);
+      const litWin = kit.mat("winLit:stationN", () => new MeshLambertMaterial({ color: "#ffd894", emissive: new Color("#ffb45e"), emissiveIntensity: 0.1 }));
+      nightUpdaters.push((env) => {
+        litWin.mat.emissiveIntensity = 0.15 + env.nightFactor * 1.5;
+      });
+      for (let i = -5; i <= 5; i++) {
+        const x = i * 4.1;
+        kit.box(i % 2 === 0 ? litWin : glass, 1.9, 3, 0.18, x, 8.4, -7.06);
+        kit.box(cream, 2.3, 0.2, 0.28, x, 6.75, -7.1);
+        kit.box(i % 3 === 0 ? litWin : glass, 1.9, 2.6, 0.18, x, 4.6, -7.06);
+        kit.box(cream, 2.3, 0.2, 0.28, x, 3.15, -7.1);
+        if (Math.abs(x) > 4.8) kit.box(cream, 0.85, 9.6, 0.5, x, 6.3, -7.12);
+      }
+      const plateN = new Mesh(new PlaneGeometry(13.5, 2.1), sm);
+      plateN.position.set(0, 10.4, -7.32);
+      plateN.rotation.y = Math.PI;
+      extras.push(plateN);
       const shed = kit.lam("#8a8f93");
       for (let i = 0; i < 3; i++) {
         kit.box(shed, 40, 0.22, 6.4, 0, 4.4, -11 - i * 7.5, 0, 0.06);
@@ -33279,7 +33349,7 @@ void main() {
   }
 
   // src/core/content.js
-  var WORLD = { lat0: 25.6125, lon0: 85.15, mLat: 110850, mLon: 100450, spawn: [-610, -365], spawnHeading: Math.PI * 0.92 };
+  var WORLD = { lat0: 25.6125, lon0: 85.15, mLat: 110850, mLon: 100450, spawn: [-610, -365], spawnHeading: 0.45 };
   var COLORS = {
     skin: ["#8d5a3b", "#a86e48", "#c58f67", "#d8a985", "#6f4630"],
     outfit: ["#e07a3f", "#2f8f83", "#c8483f", "#3d6fb4", "#7b4fa0", "#d7a630", "#e8e1d2", "#32414b", "#d65a8a", "#4f8a4f"],
@@ -35209,6 +35279,7 @@ void main() {
   // src/world/world.js
   init_three_module();
   init_textures();
+  init_BufferGeometryUtils();
   init_signs();
   init_heroes();
 
@@ -36016,14 +36087,15 @@ void main() {
         [...white, ...white, ...white, ...white]
       );
       const bk = col("#221e1a");
+      const sBLb = W3(-1.12, 0.865), sBRb = W3(1.12, 0.865), sTRb = W3(1.12, 0.665), sTLb = W3(-1.12, 0.665);
       signB.quad(
-        [sBR[0], 2.3, sBR[1]],
-        [sBL[0], 2.3, sBL[1]],
-        [sTL[0], 2.96, sTL[1]],
-        [sTR[0], 2.96, sTR[1]],
+        [sBRb[0], 2.3, sBRb[1]],
+        [sBLb[0], 2.3, sBLb[1]],
+        [sTLb[0], 2.96, sTLb[1]],
+        [sTRb[0], 2.96, sTRb[1]],
         [-sn[0], -0.34, -sn[2]],
-        [0, 0, 1, 0, 1, 1, 0, 1],
-        [...bk, ...bk, ...bk, ...bk]
+        [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]],
+        [...white, ...white, ...white, ...white]
       );
       B(0, 1.28, -0.79, 2.3, 2.5, 0.04, choose(["#7c7468", "#6f7d86", "#8a7a62", "#5f7a6a"]), { top: 0.96, back: 0.85 });
       if (full) for (let k = 0; k < 6; k++) B(-0.95 + k * 0.38, 1.28, -0.805, 0.03, 2.46, 0.025, "#57514a", { top: 0.8 });
@@ -36309,15 +36381,16 @@ void main() {
           [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]],
           [...white, ...white, ...white, ...white]
         );
-        const bk = col("#20242a");
+        const uvb = posterAtlas.cellUV((c.sign + 5) % POSTER_DEFS.length);
+        const bbl = W3(-hw, 0.05), bbr = W3(hw, 0.05);
         posterB.quad(
-          [br[0], y0, br[1]],
-          [bl[0], y0, bl[1]],
-          [bl[0], y1, bl[1]],
-          [br[0], y1, br[1]],
+          [bbr[0], y0, bbr[1]],
+          [bbl[0], y0, bbl[1]],
+          [bbl[0], y1, bbl[1]],
+          [bbr[0], y1, bbr[1]],
           [-sn[0], 0, -sn[2]],
-          [0, 0, 1, 0, 1, 1, 0, 1],
-          [...bk, ...bk, ...bk, ...bk]
+          [uvb[0], uvb[1], uvb[2], uvb[1], uvb[2], uvb[3], uvb[0], uvb[3]],
+          [...white, ...white, ...white, ...white]
         );
         const u2 = posterAtlas.cellUV((c.sign + 3) % POSTER_DEFS.length);
         const nbl = W3(hw - 1.35, 0.14), nbr = W3(hw - 0.05, 0.14);
@@ -37557,10 +37630,10 @@ void main() {
     const R = rng2(20261229);
     const stats = {};
     const groundTex = makeGroundTexture();
-    groundTex.repeat.set(15e3 / 38, 15e3 / 38);
+    groundTex.repeat.set(15e3 / 15, 15e3 / 15);
     const ground = new Mesh(
       new PlaneGeometry(15e3, 15e3, 1, 1),
-      new MeshLambertMaterial({ map: groundTex, color: 14210504 })
+      new MeshLambertMaterial({ map: groundTex, color: 15130572 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(800, -0.04, -1200);
@@ -37569,7 +37642,7 @@ void main() {
     const grassTex = makeGrassTexture();
     {
       const mb = new MeshBuilder();
-      const palettes = { park: ["#e2e8d6", "#d6dfc8", "#cbd6bc", "#ded8c4", "#cfd9c2"], forest: ["#aebca2", "#9eb093", "#b8c4a8"], pitch: ["#ddcfad", "#e3d6b6", "#d5c6a2"], garden: ["#dfe3cc", "#d9e1c6"] };
+      const palettes = { park: ["#c3cfab", "#b5c49c", "#a7ba8f", "#bfb697", "#adbfa0"], forest: ["#93a884", "#859b78", "#9db08c"], pitch: ["#cbbd97", "#d0c29e", "#c2b48d"], garden: ["#c9d2b2", "#bcc7a0"] };
       for (const pk of data.parks) {
         const bb = polyBBox(pk.p);
         if (bb.maxX - bb.minX > 2500 || bb.maxZ - bb.minZ > 2500) continue;
@@ -37619,14 +37692,20 @@ void main() {
           const isLight = r.c.endsWith("_link");
           if (isLight) addDashed(markMb, r.p, 0.14, y + 0.022, "#f4f0e2", 2.4, 3.4);
           else addDashed(markMb, r.p, 0.2, y + 0.022, r.c === "trunk" || r.c === "motorway" ? "#f6dc84" : "#f6f2e4", 3.4, 4.4);
+          addRibbon(markMb, r.p, 0.15, y + 0.02, "#e8e2d2", { offset: st.w / 2 - 0.35, uScale: 0.2 });
+          addRibbon(markMb, r.p, 0.15, y + 0.02, "#e8e2d2", { offset: -(st.w / 2 - 0.35), uScale: 0.2 });
         }
       }
       const asphaltTex = makeAsphaltTexture();
+      asphaltTex.repeat.set(2, 2);
       roadMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: asphaltTex });
       addChunked(group, mb.build(), roadMat, 260);
       addChunked(group, markMb.build(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 260);
-      if (walkMb.n) addChunked(group, walkMb.build(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 260);
-      if (kerbMb.n) addChunked(group, kerbMb.build(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 260);
+      const concreteTex = makeConcreteTexture();
+      concreteTex.repeat.set(8, 6);
+      const concreteMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: concreteTex });
+      if (walkMb.n) addChunked(group, walkMb.build(), concreteMat, 260);
+      if (kerbMb.n) addChunked(group, kerbMb.build(), concreteMat, 260);
       stats.roads = data.roads.length;
     }
     {
@@ -37636,7 +37715,7 @@ void main() {
       const slCols = [...slc, ...slc, ...slc, ...slc];
       for (const rw of data.rails) {
         if (rw.p.length < 4) continue;
-        addRibbon(bed, rw.p, 3.4, 0.052, rw.br ? "#5a534c" : "#625a52", {});
+        addRibbon(bed, rw.p, 3.4, 0.052, rw.br ? "#7d766c" : "#8a8378", {});
         addRibbon(steel, rw.p, 0.16, 0.08, "#aab0b6", { offset: 0.58 });
         addRibbon(steel, rw.p, 0.16, 0.08, "#aab0b6", { offset: -0.58 });
         let acc = 0;
@@ -37663,7 +37742,9 @@ void main() {
           acc -= len;
         }
       }
-      addChunked(group, bed.build(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 320);
+      const ballastTex = makeAsphaltTexture();
+      ballastTex.repeat.set(2, 0.5);
+      addChunked(group, bed.build(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ballastTex }), 320);
       addChunked(group, steel.build(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 320);
       if (sleepers.n) addChunked(group, sleepers.build(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 320);
       stats.rails = data.rails.length;
@@ -37710,6 +37791,9 @@ void main() {
         if (b.t === "commercial") base.lerp(hex("#cfd8de"), 0.25);
         else if (b.t === "hospital") base.lerp(hex("#eef1ef"), 0.45);
         else if (b.t === "school" || b.t === "college") base.lerp(hex("#e6d3ae"), 0.3);
+        base.offsetHSL((R() - 0.5) * 0.045, (R() - 0.5) * 0.24, (R() - 0.5) * 0.1);
+        if (R() < 0.07) base.lerp(hex("#9a5a44"), 0.35);
+        else if (R() < 0.06) base.lerp(hex("#8fa3ad"), 0.3);
         const r1 = R(), r2 = Math.floor(R() * 4);
         for (let i = 0; i < p.length; i += 2) {
           const j = (i + 2) % p.length;
@@ -37807,7 +37891,7 @@ void main() {
       stats.skippedBuildingsOnRoad = skippedOnRoad;
       let infill = 0;
       {
-        const wallCols = ["#e3d5bb", "#d9c6ab", "#dccdbb", "#d3c7b2", "#e2d9c4", "#c9bca6", "#dcc0aa", "#d0b19a", "#cfd6d2", "#e6dccb", "#d4a98c", "#c4b098", "#e0d5bd", "#d6ddcf", "#dbc7b0", "#e7dcc6"];
+        const wallCols = ["#e3d5bb", "#d9c6ab", "#dccdbb", "#a8c8d8", "#e2d9c4", "#d97b57", "#dcc0aa", "#7fb3a8", "#cfd6d2", "#e8b64c", "#d4a98c", "#c97b9a", "#8bc38b", "#d6ddcf", "#9a5a44", "#e7dcc6", "#5f9ea6", "#c4553b"];
         const plinthCols = ["#8d877d", "#7b766d", "#969086", "#847d70", "#6f6a61"];
         const gateCols = ["#2f6f8f", "#3a7a4f", "#7a4a35", "#4a5560", "#8a3b3b", "#2f4f6d", "#5a5f66"];
         const parkRecs = [];
@@ -38003,7 +38087,7 @@ void main() {
         const a = pk.a || 0;
         const bb = polyBBox(pk.p);
         if (bb.maxX - bb.minX > 900 || bb.maxZ - bb.minZ > 900) continue;
-        let want = Math.min(16, Math.max(1, Math.round(a / 1300)));
+        let want = Math.min(42, Math.max(1, Math.round(a / 1100)));
         if (pk.k === "pitch") want = Math.min(2, want);
         let tries = 0, placed = 0;
         while (placed < want && tries < want * 5) {
@@ -38080,13 +38164,13 @@ void main() {
           const p = pk.p, bb = polyBBox(p);
           const cx = bb.cx, cz = bb.cz;
           let guard = 0;
-          for (let i = 0; i < 64 && guard < 900; i++) {
+          for (let i = 0; i < 150 && guard < 2400; i++) {
             guard++;
-            const a = R() * Math.PI * 2, k = 1 - R() * 0.085;
+            const a = R() * Math.PI * 2, k = 1 - R() * 0.14;
             const x = cx + (bb.maxX - bb.minX) * 0.5 * k * Math.cos(a), z = cz + (bb.maxZ - bb.minZ) * 0.5 * k * Math.sin(a);
             if (!pointInPoly(p, x, z)) continue;
             if (geo.blocked(x, z, 1.4, true) || inClearZone(x, z, 0.4) || geo.nearRoad(x, z, 1.2)) continue;
-            if (treePos.some((t2) => Math.hypot(t2[0] - x, t2[1] - z) < 7)) continue;
+            if (treePos.some((t2) => Math.hypot(t2[0] - x, t2[1] - z) < 8)) continue;
             treePos.push([x, z, 0.85 + R() * 0.55]);
           }
         }
@@ -38097,21 +38181,52 @@ void main() {
     let treeFoliageMat;
     {
       const N = treePos.length;
-      const trunkGeo = new CylinderGeometry(0.16, 0.27, 1, 5, 1, true);
-      trunkGeo.translate(0, 0.5, 0);
+      const trunkMain = new CylinderGeometry(0.16, 0.27, 1, 5, 1, true);
+      trunkMain.translate(0, 0.5, 0);
+      const br1 = new CylinderGeometry(0.045, 0.09, 0.62, 5, 1, true);
+      br1.translate(0, 0.31, 0);
+      br1.rotateZ(0.68);
+      br1.translate(0, 0.6, 0);
+      const br2 = new CylinderGeometry(0.04, 0.08, 0.55, 5, 1, true);
+      br2.translate(0, 0.27, 0);
+      br2.rotateX(-0.78);
+      br2.translate(0, 0.68, 0);
+      const br3 = new CylinderGeometry(0.035, 0.07, 0.48, 5, 1, true);
+      br3.translate(0, 0.24, 0);
+      br3.rotateZ(-0.6);
+      br3.rotateY(1.2);
+      br3.translate(0, 0.76, 0);
+      const trunkGeo = mergeGeometries([trunkMain, br1, br2, br3]);
       const trunkMat = new MeshLambertMaterial({ color: 7033402 });
-      const folGeo = new IcosahedronGeometry(1, 0);
+      const folGeo = new IcosahedronGeometry(1, 1);
+      {
+        const fp = folGeo.attributes.position;
+        const seen = /* @__PURE__ */ new Map();
+        for (let vi = 0; vi < fp.count; vi++) {
+          const vx = fp.getX(vi), vy = fp.getY(vi), vz = fp.getZ(vi);
+          const key = vx.toFixed(3) + "," + vy.toFixed(3) + "," + vz.toFixed(3);
+          let sc = seen.get(key);
+          if (sc === void 0) {
+            let h = 7;
+            for (let ci = 0; ci < key.length; ci++) h = h * 31 + key.charCodeAt(ci) >>> 0;
+            sc = 0.72 + h % 1e3 / 1e3 * 0.62;
+            seen.set(key, sc);
+          }
+          fp.setXYZ(vi, vx * sc, vy * sc * 0.92, vz * sc);
+        }
+        folGeo.computeVertexNormals();
+      }
       treeFoliageMat = new MeshLambertMaterial({ color: 16777215, flatShading: true });
       const m = new Matrix4(), q = new Quaternion(), pos = new Vector3(), scl = new Vector3();
       const c = new Color();
-      const greens = ["#4f8a45", "#5d9a4c", "#437a40", "#6aa552", "#578f46", "#3c7039", "#4a8244"];
+      const greens = ["#3f7a38", "#4c8a3f", "#356b34", "#598f43", "#437c3a", "#2f6333", "#477f42"];
       const tbuckets = /* @__PURE__ */ new Map();
       for (let i = 0; i < N; i++) {
         const [x, z, s] = treePos[i];
         const key = cellKey(x, z, 320);
         let b = tbuckets.get(key);
         if (!b) {
-          b = { t: [], f: [], f2: [], c1: [], c2: [] };
+          b = { t: [], f: [], f2: [], f3: [], c1: [], c2: [], c3: [] };
           tbuckets.set(key, b);
         }
         const trunkH = (2.3 + R() * 1.5) * s;
@@ -38123,42 +38238,55 @@ void main() {
         const r = (1.75 + R() * 0.95) * s;
         const jx = (R() - 0.5) * 0.4, jz = (R() - 0.5) * 0.4;
         pos.set(x + jx, trunkH + r * 0.55, z + jz);
-        scl.set(r * (0.98 + R() * 0.24), r * (0.82 + R() * 0.28), r * (0.98 + R() * 0.24));
+        scl.set(r * (0.98 + R() * 0.24), r * (0.82 + R() * 0.28) * 0.86, r * (0.98 + R() * 0.24));
         q.setFromAxisAngle(new Vector3(0.22, 0.6, 0.16).normalize(), R() * 6.28);
         m.compose(pos, q, scl);
         b.f.push(m.clone());
         const ang = R() * 6.28, r2 = r * (0.56 + R() * 0.16);
-        pos.set(x + jx + Math.cos(ang) * r * 0.58, trunkH + r * (0.38 + R() * 0.22), z + jz + Math.sin(ang) * r * 0.58);
+        pos.set(x + jx + Math.cos(ang) * r * 0.74, trunkH + r * (0.38 + R() * 0.22), z + jz + Math.sin(ang) * r * 0.74);
         scl.set(r2 * 1.08, r2 * 0.86, r2 * 1.08);
         q.setFromAxisAngle(new Vector3(0.2, 0.7, 0.14).normalize(), R() * 6.28);
         m.compose(pos, q, scl);
         b.f2.push(m.clone());
+        const ang3 = ang + Math.PI * (0.7 + R() * 0.5), r3 = r * (0.38 + R() * 0.14);
+        pos.set(x + jx + Math.cos(ang3) * r * 0.82, trunkH + r * (0.26 + R() * 0.2), z + jz + Math.sin(ang3) * r * 0.82);
+        scl.set(r3 * 1.05, r3 * 0.85, r3 * 1.05);
+        q.setFromAxisAngle(new Vector3(0.16, 0.65, 0.2).normalize(), R() * 6.28);
+        m.compose(pos, q, scl);
+        b.f3.push(m.clone());
         c.set(greens[Math.floor(R() * greens.length)]);
         if (R() < 0.06) c.set("#9a9440");
         b.c1.push(c.clone());
         b.c2.push(c.clone().multiplyScalar(1.1));
+        b.c3.push(c.clone().multiplyScalar(0.82));
       }
       for (const b of tbuckets.values()) {
         const n = b.t.length;
         const trunks = new InstancedMesh(trunkGeo, trunkMat, n);
         const fol = new InstancedMesh(folGeo, treeFoliageMat, n);
         const fol2 = new InstancedMesh(folGeo, treeFoliageMat, n);
+        const fol3 = new InstancedMesh(folGeo, treeFoliageMat, n);
         for (let i = 0; i < n; i++) {
           trunks.setMatrixAt(i, b.t[i]);
           fol.setMatrixAt(i, b.f[i]);
           fol2.setMatrixAt(i, b.f2[i]);
+          fol3.setMatrixAt(i, b.f3[i]);
           fol.setColorAt(i, b.c1[i]);
           fol2.setColorAt(i, b.c2[i]);
+          fol3.setColorAt(i, b.c3[i]);
         }
         trunks.instanceMatrix.needsUpdate = true;
         fol.instanceMatrix.needsUpdate = true;
         fol2.instanceMatrix.needsUpdate = true;
+        fol3.instanceMatrix.needsUpdate = true;
         if (fol.instanceColor) fol.instanceColor.needsUpdate = true;
         if (fol2.instanceColor) fol2.instanceColor.needsUpdate = true;
+        if (fol3.instanceColor) fol3.instanceColor.needsUpdate = true;
         trunks.computeBoundingSphere();
         fol.computeBoundingSphere();
         fol2.computeBoundingSphere();
-        group.add(trunks, fol, fol2);
+        fol3.computeBoundingSphere();
+        group.add(trunks, fol, fol2, fol3);
       }
       if (treePos.length && makeShadowMesh) {
         const ts = makeShadowMesh(treePos.map(([x, z, sc]) => ({ x, z, rx: 1.9 * sc, rz: 1.9 * sc, rot: 0 })), 0.041, 1);
@@ -38258,7 +38386,7 @@ void main() {
     {
       const cloudTex = makeCloudTexture();
       for (let i = 0; i < 14; i++) {
-        const mat = new SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.3, depthWrite: false, fog: false, color: 16777215 });
+        const mat = new SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.16, depthWrite: false, fog: false, color: 16777215 });
         const sp = new Sprite(mat);
         sp.position.set(-3e3 + R() * 9e3, 260 + R() * 220, -4200 + R() * 5200);
         const sc = 380 + R() * 420;
@@ -38325,8 +38453,8 @@ void main() {
     { h: 12, top: C("#2b6fd4"), hor: C("#b5daf6"), sun: C("#fff8ea"), si: 3.15, hi: 1.36, hs: C("#b2d2f8"), hg: C("#978a74"), fog: C("#cbdbe8"), cloud: C("#ffffff") },
     { h: 15.8, top: C("#3577cb"), hor: C("#c4dcea"), sun: C("#ffeccd"), si: 2.95, hi: 1.26, hs: C("#a9c8ef"), hg: C("#93826c"), fog: C("#d0d6d6"), cloud: C("#f8f5f0") },
     { h: 17.3, top: C("#3b64ad"), hor: C("#f4b77e"), sun: C("#ffc07a"), si: 3.05, hi: 1.32, hs: C("#a3b6de"), hg: C("#93755a"), fog: C("#edc49c"), cloud: C("#f8d2b2") },
-    { h: 18.25, top: C("#36529e"), hor: C("#f29a6a"), sun: C("#ff9a5e"), si: 2.55, hi: 1.3, hs: C("#9aa5d6"), hg: C("#7a6252"), fog: C("#dba78e"), cloud: C("#e6a892") },
-    { h: 19.05, top: C("#20306a"), hor: C("#c26e76"), sun: C("#f08a70"), si: 1.4, hi: 0.98, hs: C("#5d68a0"), hg: C("#42363e"), fog: C("#7a6678"), cloud: C("#8a748e") },
+    { h: 18.25, top: C("#3d5c9c"), hor: C("#e9a87f"), sun: C("#ff9d63"), si: 2.5, hi: 1.28, hs: C("#9aa3cf"), hg: C("#7d6a58"), fog: C("#cfae94"), cloud: C("#d8ab98") },
+    { h: 19.05, top: C("#2b3b6c"), hor: C("#cf8d74"), sun: C("#f19172"), si: 1.35, hi: 1, hs: C("#5f6a9c"), hg: C("#463b3d"), fog: C("#8d7668"), cloud: C("#7e7280") },
     { h: 19.9, ...NIGHT },
     { h: 24, ...NIGHT }
   ];
@@ -38523,12 +38651,12 @@ void main() {
     env.exposure = 1.08 + nightFactor * 0.2;
     const u = sky.uniforms;
     u.topColor.value.copy(env.top);
-    u.horizonColor.value.copy(env.horizon);
+    u.horizonColor.value.copy(env.horizon).lerp(env.fogColor, 0.62);
     u.glowColor.value.copy(env.sunColor);
     u.bodyDir.value.copy(isDay || sunElev > -0.06 ? env.sunDir : env.lightDir);
     u.glowAmt.value = (sunElev > -0.08 ? 1 : 0.35) * (1 - 0.85 * cloud) * (1 - 0.5 * fogg);
     u.cloudColor.value.copy(env.cloudColor);
-    u.cloudAmt.value = cloud;
+    u.cloudAmt.value = cloud * 0.3;
     sky.sun.position.copy(env.lightDir).multiplyScalar(120);
     if (focus) {
       sky.sun.position.add(focus);
@@ -38544,7 +38672,7 @@ void main() {
     sky.ambient.color.copy(env.hemiSky).lerp(new Color("#ffffff"), 0.5);
     const draw = quality.drawDistance || 750;
     const near = draw * 0.56;
-    let far = draw * (1.34 - 0.36 * rain - 0.5 * fogg);
+    let far = draw * (1.52 - 0.36 * rain - 0.5 * fogg);
     far = Math.max(150, far);
     env.fogNear = near;
     env.fogFar = far;
@@ -38620,9 +38748,12 @@ void main() {
       bodyParts.push(box(0.5, 0.74, 0.3, 0, 1.12, 0, "#f2f1ec"));
       bodyParts.push(box(0.46, 0.5, 0.26, 0, 1.36, 0, s.outfit));
     } else {
-      bodyParts.push(box(0.42, 0.5, 0.24, 0, 1.3, 0, s.outfit));
-      bodyParts.push(box(0.36, 0.2, 0.22, 0, 1, 0, s.outfit));
+      bodyParts.push(tint(new CylinderGeometry(0.215, 0.19, 0.5, 10).scale(1.02, 1, 0.66).translate(0, 1.3, 0), s.outfit));
+      bodyParts.push(tint(new CylinderGeometry(0.19, 0.175, 0.2, 10).scale(1, 1, 0.68).translate(0, 1, 0), s.outfit));
+      bodyParts.push(box(0.37, 0.05, 0.23, 0, 1.07, 0, shade(s.outfit, -0.18)));
       bodyParts.push(box(0.38, 0.15, 0.22, 0, 0.88, 0, pant));
+      bodyParts.push(box(0.02, 0.2, 0.012, -0.11, 1.42, -0.135, shade(s.outfit, -0.22)));
+      bodyParts.push(box(0.02, 0.2, 0.012, 0.11, 1.42, -0.135, shade(s.outfit, -0.22)));
       bodyParts.push(box(0.2, 0.05, 0.2, 0, 1.565, 0.01, shade(s.outfit, 0.14)));
       bodyParts.push(box(0.022, 0.34, 0.012, 0, 1.3, 0.125, shade(s.outfit, -0.22)));
       if (s.gamcha) {
@@ -38652,8 +38783,8 @@ void main() {
       bodyParts.push(box(0.32, 0.42, 0.1, 0, 1.55, -0.14, s.hair));
       if (s.bun !== false) bodyParts.push(sph(0.085, 0, 1.72, -0.2, s.hair, 1, 1, 0.9, 7));
     } else {
-      bodyParts.push(sph(0.177, 0, 1.8, -0.01, s.hair, 1, 0.78, 1.02, 10));
-      bodyParts.push(box(0.33, 0.1, 0.2, 0, 1.83, -0.03, s.hair));
+      bodyParts.push(sph(0.172, 0, 1.845, -0.035, s.hair, 1, 0.6, 1.02, 10));
+      bodyParts.push(box(0.3, 0.16, 0.08, 0, 1.72, -0.13, s.hair));
     }
     const eye = "#1b1512";
     bodyParts.push(sph(0.018, -0.06, 1.77, 0.155, eye, 1, 1, 0.6, 5));
@@ -38664,7 +38795,7 @@ void main() {
     g.add(body);
     const mkLeg = (side) => {
       const parts = [
-        box(0.17, 0.88, 0.2, 0, -0.44, 0, pant),
+        tint(new CylinderGeometry(0.088, 0.064, 0.88, 8).scale(1.02, 1, 1.18).translate(0, -0.44, 0), pant),
         box(0.18, 0.11, 0.31, 0, -0.905, 0.055, shoe)
       ];
       if (female && !s.coat) parts[0] = box(0.165, 0.88, 0.19, 0, -0.44, 0, pant);
@@ -38676,7 +38807,7 @@ void main() {
     const mkArm = (side) => {
       const sleeve = s.coat ? "#f2f1ec" : s.outfit;
       const parts = [
-        box(0.115, 0.3, 0.13, 0, -0.13, 0, sleeve),
+        tint(new CylinderGeometry(0.064, 0.056, 0.3, 8).scale(1, 1, 1.12).translate(0, -0.13, 0), sleeve),
         // sleeve
         cyl(0.052, 0.046, 0.26, 0, -0.4, 0, s.skin, 6),
         // forearm

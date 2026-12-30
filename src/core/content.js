@@ -1,7 +1,7 @@
 // Curated game content for Patna Life. Coordinates are local metres derived from real OSM points
 // (origin: 25.6125 N, 85.1500 E; +x east, +z south). See tools/process_osm.py.
 
-export const WORLD = { lat0: 25.6125, lon0: 85.1500, mLat: 110850, mLon: 100450, spawn: [-610, -365], spawnHeading: Math.PI * 0.92 };
+export const WORLD = { lat0: 25.6125, lon0: 85.1500, mLat: 110850, mLon: 100450, spawn: [-610, -365], spawnHeading: 0.45 };
 
 export const COLORS = {
   skin: ['#8d5a3b', '#a86e48', '#c58f67', '#d8a985', '#6f4630'],

@@ -47,10 +47,13 @@ export function buildHumanoid(spec = {}) {
     bodyParts.push(box(0.5, 0.74, 0.3, 0, 1.12, 0, '#f2f1ec')); // long white coat
     bodyParts.push(box(0.46, 0.5, 0.26, 0, 1.36, 0, s.outfit));
   } else {
-    // torso: chest + waist + hip block + collar & placket
-    bodyParts.push(box(0.42, 0.5, 0.24, 0, 1.3, 0, s.outfit));
-    bodyParts.push(box(0.36, 0.2, 0.22, 0, 1.0, 0, s.outfit));
+    // torso: tapered round chest + waist so the silhouette is not a plain crate + hip block + collar & placket
+    bodyParts.push(tint(new THREE.CylinderGeometry(0.215, 0.19, 0.5, 10).scale(1.02, 1, 0.66).translate(0, 1.3, 0), s.outfit));
+    bodyParts.push(tint(new THREE.CylinderGeometry(0.19, 0.175, 0.2, 10).scale(1.0, 1, 0.68).translate(0, 1.0, 0), s.outfit));
+    bodyParts.push(box(0.37, 0.05, 0.23, 0, 1.07, 0, shade(s.outfit, -0.18))); // shirt hem band
     bodyParts.push(box(0.38, 0.15, 0.22, 0, 0.88, 0, pant));
+    bodyParts.push(box(0.02, 0.2, 0.012, -0.11, 1.42, -0.135, shade(s.outfit, -0.22))); // back shoulder seams
+    bodyParts.push(box(0.02, 0.2, 0.012, 0.11, 1.42, -0.135, shade(s.outfit, -0.22)));
     bodyParts.push(box(0.2, 0.05, 0.2, 0, 1.565, 0.01, shade(s.outfit, 0.14)));
     bodyParts.push(box(0.022, 0.34, 0.012, 0, 1.3, 0.125, shade(s.outfit, -0.22)));
     if (s.gamcha) {
@@ -86,8 +89,8 @@ export function buildHumanoid(spec = {}) {
     bodyParts.push(box(0.32, 0.42, 0.1, 0, 1.55, -0.14, s.hair));
     if (s.bun !== false) bodyParts.push(sph(0.085, 0, 1.72, -0.2, s.hair, 1, 1, 0.9, 7));
   } else {
-    bodyParts.push(sph(0.177, 0, 1.8, -0.01, s.hair, 1.0, 0.78, 1.02, 10));
-    bodyParts.push(box(0.33, 0.1, 0.2, 0, 1.83, -0.03, s.hair));
+    bodyParts.push(sph(0.172, 0, 1.845, -0.035, s.hair, 1.0, 0.6, 1.02, 10));
+    bodyParts.push(box(0.3, 0.16, 0.08, 0, 1.72, -0.13, s.hair));
   }
   // kids: no extra
   // simple face: eyes (tiny dark spheres) & moustache for some
@@ -103,7 +106,7 @@ export function buildHumanoid(spec = {}) {
   // ---- limbs (pivot at joint) ----
   const mkLeg = (side) => {
     const parts = [
-      box(0.17, 0.88, 0.2, 0, -0.44, 0, pant),
+      tint(new THREE.CylinderGeometry(0.088, 0.064, 0.88, 8).scale(1.02, 1, 1.18).translate(0, -0.44, 0), pant),
       box(0.18, 0.11, 0.31, 0, -0.905, 0.055, shoe),
     ];
     if (female && !s.coat) parts[0] = box(0.165, 0.88, 0.19, 0, -0.44, 0, pant);
@@ -115,7 +118,7 @@ export function buildHumanoid(spec = {}) {
   const mkArm = (side) => {
     const sleeve = s.coat ? '#f2f1ec' : s.outfit;
     const parts = [
-      box(0.115, 0.3, 0.13, 0, -0.13, 0, sleeve),              // sleeve
+      tint(new THREE.CylinderGeometry(0.064, 0.056, 0.3, 8).scale(1, 1, 1.12).translate(0, -0.13, 0), sleeve), // sleeve
       cyl(0.052, 0.046, 0.26, 0, -0.4, 0, s.skin, 6),           // forearm
       sph(0.06, 0, -0.56, 0, s.skin, 0.95, 1.1, 1, 7),          // hand
     ];

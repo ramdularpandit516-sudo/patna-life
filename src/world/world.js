@@ -2,7 +2,8 @@
 // merged roads, buildings with lit windows, parks, water, railways, trees, streetlights.
 import * as THREE from 'three';
 import { pointInPoly, pointAtDistance, polyBBox } from './geo.js';
-import { makeGroundTexture, makeWaterTexture, makeCloudTexture, makeRainTexture, makePuddleTexture, makeGrassTexture, makeRoofTexture, makeAsphaltTexture } from './textures.js';
+import { makeGroundTexture, makeWaterTexture, makeCloudTexture, makeRainTexture, makePuddleTexture, makeGrassTexture, makeRoofTexture, makeAsphaltTexture, makeConcreteTexture } from './textures.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeWindowTextures, makeGlowTexture } from './signs.js';
 import { buildHeroes, HERO_ZONES } from './heroes.js';
 import { buildStreetLife, hotWeight, inClearZone, makeShadowMesh, VColBuilder } from './streetlife.js';
@@ -198,10 +199,10 @@ export function buildWorld(scene, data, geo, opts = {}) {
 
   // ---------------- Ground ----------------
   const groundTex = makeGroundTexture();
-  groundTex.repeat.set(15000 / 38, 15000 / 38);
+  groundTex.repeat.set(15000 / 15, 15000 / 15);
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(15000, 15000, 1, 1),
-    new THREE.MeshLambertMaterial({ map: groundTex, color: 0xd8d5c8 })
+    new THREE.MeshLambertMaterial({ map: groundTex, color: 0xe6dfcc })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(800, -0.04, -1200);
@@ -213,7 +214,7 @@ export function buildWorld(scene, data, geo, opts = {}) {
   {
     const mb = new MeshBuilder();
     // vertex colours tint the grass map (kept bright): lawns, darker groves, dry pitches, gardens
-    const palettes = { park: ['#e2e8d6', '#d6dfc8', '#cbd6bc', '#ded8c4', '#cfd9c2'], forest: ['#aebca2', '#9eb093', '#b8c4a8'], pitch: ['#ddcfad', '#e3d6b6', '#d5c6a2'], garden: ['#dfe3cc', '#d9e1c6'] };
+    const palettes = { park: ['#c3cfab', '#b5c49c', '#a7ba8f', '#bfb697', '#adbfa0'], forest: ['#93a884', '#859b78', '#9db08c'], pitch: ['#cbbd97', '#d0c29e', '#c2b48d'], garden: ['#c9d2b2', '#bcc7a0'] };
     for (const pk of data.parks) {
       const bb = polyBBox(pk.p);
       if (bb.maxX - bb.minX > 2500 || bb.maxZ - bb.minZ > 2500) continue;
@@ -270,14 +271,21 @@ export function buildWorld(scene, data, geo, opts = {}) {
         const isLight = r.c.endsWith('_link');
         if (isLight) addDashed(markMb, r.p, 0.14, y + 0.022, '#f4f0e2', 2.4, 3.4);
         else addDashed(markMb, r.p, 0.2, y + 0.022, r.c === 'trunk' || r.c === 'motorway' ? '#f6dc84' : '#f6f2e4', 3.4, 4.4);
+        // worn solid edge lines on the carriageway
+        addRibbon(markMb, r.p, 0.15, y + 0.02, '#e8e2d2', { offset: st.w / 2 - 0.35, uScale: 0.2 });
+        addRibbon(markMb, r.p, 0.15, y + 0.02, '#e8e2d2', { offset: -(st.w / 2 - 0.35), uScale: 0.2 });
       }
     }
     const asphaltTex = makeAsphaltTexture();
+    asphaltTex.repeat.set(2, 2); // finer grain across the carriageway instead of one stretched tile
     roadMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: asphaltTex });
     addChunked(group, mb.build(), roadMat, 260);
     addChunked(group, markMb.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 260);
-    if (walkMb.n) addChunked(group, walkMb.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 260);
-    if (kerbMb.n) addChunked(group, kerbMb.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 260);
+    const concreteTex = makeConcreteTexture();
+    concreteTex.repeat.set(8, 6);
+    const concreteMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: concreteTex });
+    if (walkMb.n) addChunked(group, walkMb.build(), concreteMat, 260);
+    if (kerbMb.n) addChunked(group, kerbMb.build(), concreteMat, 260);
     stats.roads = data.roads.length;
   }
 
@@ -288,7 +296,7 @@ export function buildWorld(scene, data, geo, opts = {}) {
     const slCols = [...slc, ...slc, ...slc, ...slc];
     for (const rw of data.rails) {
       if (rw.p.length < 4) continue;
-      addRibbon(bed, rw.p, 3.4, 0.052, rw.br ? '#5a534c' : '#625a52', {});
+      addRibbon(bed, rw.p, 3.4, 0.052, rw.br ? '#7d766c' : '#8a8378', {});
       addRibbon(steel, rw.p, 0.16, 0.08, '#aab0b6', { offset: 0.58 });
       addRibbon(steel, rw.p, 0.16, 0.08, '#aab0b6', { offset: -0.58 });
       // timber/concrete sleepers every 0.95 m along the tracks near busy areas (reads as real railway)
@@ -313,7 +321,9 @@ export function buildWorld(scene, data, geo, opts = {}) {
         acc -= len;
       }
     }
-    addChunked(group, bed.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 320);
+    const ballastTex = makeAsphaltTexture();
+    ballastTex.repeat.set(2, 0.5);
+    addChunked(group, bed.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: ballastTex }), 320);
     addChunked(group, steel.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 320);
     if (sleepers.n) addChunked(group, sleepers.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 320);
     stats.rails = data.rails.length;
@@ -362,6 +372,10 @@ export function buildWorld(scene, data, geo, opts = {}) {
       if (b.t === 'commercial') base.lerp(hex('#cfd8de'), 0.25);
       else if (b.t === 'hospital') base.lerp(hex('#eef1ef'), 0.45);
       else if (b.t === 'school' || b.t === 'college') base.lerp(hex('#e6d3ae'), 0.3);
+      // per-building hue/brightness jitter so whole streets are not one beige row (brick, concrete, painted plaster)
+      base.offsetHSL((R() - 0.5) * 0.045, (R() - 0.5) * 0.24, (R() - 0.5) * 0.1);
+      if (R() < 0.07) base.lerp(hex('#9a5a44'), 0.35);       // exposed brick houses
+      else if (R() < 0.06) base.lerp(hex('#8fa3ad'), 0.3);   // bare grey concrete blocks
       const r1 = R(), r2 = Math.floor(R() * 4); // integer row offsets keep windows aligned to floor slabs
       // walls: keep each face's winding + normal pointing outward so DoubleSide never flips it dark
       for (let i = 0; i < p.length; i += 2) {
@@ -443,7 +457,7 @@ export function buildWorld(scene, data, geo, opts = {}) {
     // rooftop tank / stair room and a low gate wall along the street, so the street reads as a row.
     let infill = 0;
     {
-      const wallCols = ['#e3d5bb', '#d9c6ab', '#dccdbb', '#d3c7b2', '#e2d9c4', '#c9bca6', '#dcc0aa', '#d0b19a', '#cfd6d2', '#e6dccb', '#d4a98c', '#c4b098', '#e0d5bd', '#d6ddcf', '#dbc7b0', '#e7dcc6'];
+      const wallCols = ['#e3d5bb', '#d9c6ab', '#dccdbb', '#a8c8d8', '#e2d9c4', '#d97b57', '#dcc0aa', '#7fb3a8', '#cfd6d2', '#e8b64c', '#d4a98c', '#c97b9a', '#8bc38b', '#d6ddcf', '#9a5a44', '#e7dcc6', '#5f9ea6', '#c4553b'];
       const plinthCols = ['#8d877d', '#7b766d', '#969086', '#847d70', '#6f6a61'];
       const gateCols = ['#2f6f8f', '#3a7a4f', '#7a4a35', '#4a5560', '#8a3b3b', '#2f4f6d', '#5a5f66'];
       const parkRecs = [];
@@ -603,7 +617,7 @@ export function buildWorld(scene, data, geo, opts = {}) {
       const a = pk.a || 0;
       const bb = polyBBox(pk.p);
       if (bb.maxX - bb.minX > 900 || bb.maxZ - bb.minZ > 900) continue;
-      let want = Math.min(16, Math.max(1, Math.round(a / 1300)));
+      let want = Math.min(42, Math.max(1, Math.round(a / 1100)));
       if (pk.k === 'pitch') want = Math.min(2, want);
       let tries = 0, placed = 0;
       while (placed < want && tries < want * 5) {
@@ -686,13 +700,13 @@ export function buildWorld(scene, data, geo, opts = {}) {
         const p = pk.p, bb = polyBBox(p);
         const cx = bb.cx, cz = bb.cz;
         let guard = 0;
-        for (let i = 0; i < 64 && guard < 900; i++) {
+        for (let i = 0; i < 150 && guard < 2400; i++) {
           guard++;
-          const a = R() * Math.PI * 2, k = 1.0 - R() * 0.085;
+          const a = R() * Math.PI * 2, k = 1.0 - R() * 0.14;
           const x = cx + (bb.maxX - bb.minX) * 0.5 * k * Math.cos(a), z = cz + (bb.maxZ - bb.minZ) * 0.5 * k * Math.sin(a);
           if (!pointInPoly(p, x, z)) continue;
           if (geo.blocked(x, z, 1.4, true) || inClearZone(x, z, 0.4) || geo.nearRoad(x, z, 1.2)) continue;
-          if (treePos.some((t) => Math.hypot(t[0] - x, t[1] - z) < 7)) continue;
+          if (treePos.some((t) => Math.hypot(t[0] - x, t[1] - z) < 8)) continue;
           treePos.push([x, z, 0.85 + R() * 0.55]);
         }
       }
@@ -704,53 +718,84 @@ export function buildWorld(scene, data, geo, opts = {}) {
   let treeFoliageMat;
   {
     const N = treePos.length;
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.27, 1, 5, 1, true); trunkGeo.translate(0, 0.5, 0);
+    const trunkMain = new THREE.CylinderGeometry(0.16, 0.27, 1, 5, 1, true); trunkMain.translate(0, 0.5, 0);
+    const br1 = new THREE.CylinderGeometry(0.045, 0.09, 0.62, 5, 1, true); br1.translate(0, 0.31, 0); br1.rotateZ(0.68); br1.translate(0, 0.6, 0);
+    const br2 = new THREE.CylinderGeometry(0.04, 0.08, 0.55, 5, 1, true); br2.translate(0, 0.27, 0); br2.rotateX(-0.78); br2.translate(0, 0.68, 0);
+    const br3 = new THREE.CylinderGeometry(0.035, 0.07, 0.48, 5, 1, true); br3.translate(0, 0.24, 0); br3.rotateZ(-0.6); br3.rotateY(1.2); br3.translate(0, 0.76, 0);
+    const trunkGeo = mergeGeometries([trunkMain, br1, br2, br3]);
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b523a });
-    const folGeo = new THREE.IcosahedronGeometry(1, 0);   // 20 tris per lobe; two lobes per tree
+    // jittered detail-1 icosahedron: irregular leafy canopy instead of a smooth lollipop ball
+    const folGeo = new THREE.IcosahedronGeometry(1, 1);
+    {
+      const fp = folGeo.attributes.position;
+      const seen = new Map();
+      for (let vi = 0; vi < fp.count; vi++) {
+        const vx = fp.getX(vi), vy = fp.getY(vi), vz = fp.getZ(vi);
+        const key = vx.toFixed(3) + ',' + vy.toFixed(3) + ',' + vz.toFixed(3);
+        let sc = seen.get(key);
+        if (sc === undefined) {
+          let h = 7;
+          for (let ci = 0; ci < key.length; ci++) h = (h * 31 + key.charCodeAt(ci)) >>> 0;
+          sc = 0.72 + ((h % 1000) / 1000) * 0.62;
+          seen.set(key, sc);
+        }
+        fp.setXYZ(vi, vx * sc, vy * sc * 0.92, vz * sc);
+      }
+      folGeo.computeVertexNormals();
+    }
     treeFoliageMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     const c = new THREE.Color();
-    const greens = ['#4f8a45', '#5d9a4c', '#437a40', '#6aa552', '#578f46', '#3c7039', '#4a8244'];
+    const greens = ['#3f7a38', '#4c8a3f', '#356b34', '#598f43', '#437c3a', '#2f6333', '#477f42'];
     // Bucket instances by 320 m cell so the GPU can frustum-cull trees across the whole city.
     const tbuckets = new Map();
     for (let i = 0; i < N; i++) {
       const [x, z, s] = treePos[i];
       const key = cellKey(x, z, 320);
       let b = tbuckets.get(key);
-      if (!b) { b = { t: [], f: [], f2: [], c1: [], c2: [] }; tbuckets.set(key, b); }
+      if (!b) { b = { t: [], f: [], f2: [], f3: [], c1: [], c2: [], c3: [] }; tbuckets.set(key, b); }
       const trunkH = (2.3 + R() * 1.5) * s;
       pos.set(x, 0.06, z); scl.set(s, trunkH, s); q.identity(); m.compose(pos, q, scl); b.t.push(m.clone());
       const r = (1.75 + R() * 0.95) * s;
       const jx = (R() - 0.5) * 0.4, jz = (R() - 0.5) * 0.4;
       pos.set(x + jx, trunkH + r * 0.55, z + jz);
-      scl.set(r * (0.98 + R() * 0.24), r * (0.82 + R() * 0.28), r * (0.98 + R() * 0.24));
+      scl.set(r * (0.98 + R() * 0.24), r * (0.82 + R() * 0.28) * 0.86, r * (0.98 + R() * 0.24));
       q.setFromAxisAngle(new THREE.Vector3(0.22, 0.6, 0.16).normalize(), R() * 6.28);
       m.compose(pos, q, scl); b.f.push(m.clone());
       // second lobe bulging out to one side for a fuller, less lollipop-like canopy
       const ang = R() * 6.28, r2 = r * (0.56 + R() * 0.16);
-      pos.set(x + jx + Math.cos(ang) * r * 0.58, trunkH + r * (0.38 + R() * 0.22), z + jz + Math.sin(ang) * r * 0.58);
+      pos.set(x + jx + Math.cos(ang) * r * 0.74, trunkH + r * (0.38 + R() * 0.22), z + jz + Math.sin(ang) * r * 0.74);
       scl.set(r2 * 1.08, r2 * 0.86, r2 * 1.08);
       q.setFromAxisAngle(new THREE.Vector3(0.2, 0.7, 0.14).normalize(), R() * 6.28);
       m.compose(pos, q, scl); b.f2.push(m.clone());
+      // third smaller lobe on the opposite side, lower — breaks the two-ball silhouette
+      const ang3 = ang + Math.PI * (0.7 + R() * 0.5), r3 = r * (0.38 + R() * 0.14);
+      pos.set(x + jx + Math.cos(ang3) * r * 0.82, trunkH + r * (0.26 + R() * 0.2), z + jz + Math.sin(ang3) * r * 0.82);
+      scl.set(r3 * 1.05, r3 * 0.85, r3 * 1.05);
+      q.setFromAxisAngle(new THREE.Vector3(0.16, 0.65, 0.2).normalize(), R() * 6.28);
+      m.compose(pos, q, scl); b.f3.push(m.clone());
       c.set(greens[Math.floor(R() * greens.length)]);
       if (R() < 0.06) c.set('#9a9440'); // a few dry/yellow trees
       b.c1.push(c.clone());
       b.c2.push(c.clone().multiplyScalar(1.1));
+      b.c3.push(c.clone().multiplyScalar(0.82));
     }
     for (const b of tbuckets.values()) {
       const n = b.t.length;
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, n);
       const fol = new THREE.InstancedMesh(folGeo, treeFoliageMat, n);
       const fol2 = new THREE.InstancedMesh(folGeo, treeFoliageMat, n);
+      const fol3 = new THREE.InstancedMesh(folGeo, treeFoliageMat, n);
       for (let i = 0; i < n; i++) {
-        trunks.setMatrixAt(i, b.t[i]); fol.setMatrixAt(i, b.f[i]); fol2.setMatrixAt(i, b.f2[i]);
-        fol.setColorAt(i, b.c1[i]); fol2.setColorAt(i, b.c2[i]);
+        trunks.setMatrixAt(i, b.t[i]); fol.setMatrixAt(i, b.f[i]); fol2.setMatrixAt(i, b.f2[i]); fol3.setMatrixAt(i, b.f3[i]);
+        fol.setColorAt(i, b.c1[i]); fol2.setColorAt(i, b.c2[i]); fol3.setColorAt(i, b.c3[i]);
       }
-      trunks.instanceMatrix.needsUpdate = true; fol.instanceMatrix.needsUpdate = true; fol2.instanceMatrix.needsUpdate = true;
+      trunks.instanceMatrix.needsUpdate = true; fol.instanceMatrix.needsUpdate = true; fol2.instanceMatrix.needsUpdate = true; fol3.instanceMatrix.needsUpdate = true;
       if (fol.instanceColor) fol.instanceColor.needsUpdate = true;
       if (fol2.instanceColor) fol2.instanceColor.needsUpdate = true;
-      trunks.computeBoundingSphere(); fol.computeBoundingSphere(); fol2.computeBoundingSphere();
-      group.add(trunks, fol, fol2);
+      if (fol3.instanceColor) fol3.instanceColor.needsUpdate = true;
+      trunks.computeBoundingSphere(); fol.computeBoundingSphere(); fol2.computeBoundingSphere(); fol3.computeBoundingSphere();
+      group.add(trunks, fol, fol2, fol3);
     }
     // soft blob shadows under the trees keep them planted on the ground
     if (treePos.length && makeShadowMesh) {
@@ -831,7 +876,7 @@ export function buildWorld(scene, data, geo, opts = {}) {
   {
     const cloudTex = makeCloudTexture();
     for (let i = 0; i < 14; i++) {
-      const mat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.3, depthWrite: false, fog: false, color: 0xffffff });
+      const mat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.16, depthWrite: false, fog: false, color: 0xffffff });
       const sp = new THREE.Sprite(mat);
       sp.position.set(-3000 + R() * 9000, 260 + R() * 220, -4200 + R() * 5200);
       const sc = 380 + R() * 420;

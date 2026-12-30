@@ -67,6 +67,46 @@ export function makeAsphaltTexture() {
   return t;
 }
 
+/** Concrete slabs for footpaths & kerbs: paver grid, speckle, stained joints. */
+export function makeConcreteTexture() {
+  const S = 512;
+  const c = canvas(S, S), x = c.getContext('2d');
+  const r = rng(71);
+  x.fillStyle = '#cdc6b6'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 120; i++) {
+    const px = r() * S, py = r() * S, rad = 12 + r() * 60;
+    const g = x.createRadialGradient(px, py, 0, px, py, rad);
+    const dark = r() < 0.55;
+    g.addColorStop(0, dark ? 'rgba(96,90,78,0.16)' : 'rgba(246,242,230,0.16)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, rad, 0, 6.283); x.fill();
+  }
+  for (let i = 0; i < 7000; i++) {
+    const v = r();
+    x.fillStyle = v < 0.5 ? 'rgba(84,78,66,0.22)' : 'rgba(250,246,236,0.24)';
+    const s = 0.8 + r() * 1.6;
+    x.fillRect(r() * S, r() * S, s, s);
+  }
+  // slab joints every 128 px with a dark gap + light edge
+  for (const p of [0, 128, 256, 384]) {
+    x.fillStyle = 'rgba(66,60,50,0.55)'; x.fillRect(0, p, S, 3); x.fillRect(p, 0, 3, S);
+    x.fillStyle = 'rgba(255,252,242,0.35)'; x.fillRect(0, p + 3, S, 2); x.fillRect(p + 3, 0, 2, S);
+  }
+  // cracks & stains
+  x.strokeStyle = 'rgba(80,72,60,0.4)'; x.lineWidth = 1.1;
+  for (let i = 0; i < 8; i++) {
+    let px = r() * S, py = r() * S, a = r() * 6.28;
+    x.beginPath(); x.moveTo(px, py);
+    for (let k = 0; k < 5; k++) { a += (r() - 0.5) * 1.2; px += Math.cos(a) * 14; py += Math.sin(a) * 14; x.lineTo(px, py); }
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
 /** Lawn / park grass, seamless, tiles every ~8 m. Bright enough that vertex colours can tint it. */
 export function makeGrassTexture() {
   const S = 512;
